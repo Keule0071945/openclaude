@@ -55,6 +55,12 @@ test('analyze: Score-Bereich, Faktoren und Gewichtsnormierung ohne Volumen', () 
   assert.equal(r.indicators.sma200, null);
 });
 
+test('analyze: fehlendes Volumen der letzten Kerze → Volumenfaktor entfällt', () => {
+  const c = series((i) => 100 + Math.sin(i / 4) * 3, 120, { volume: 5000 });
+  c[c.length - 1].v = 0;
+  assert.ok(!analyze(c).factors.some((f) => f.key === 'volume'));
+});
+
 test('analyze: ohne 50 Kerzen entfällt der Trendfaktor', () => {
   const r = analyze(series((i) => 100 + i * 0.1 + Math.sin(i), 40));
   assert.equal(r.ok, true);

@@ -1600,6 +1600,7 @@ function volumeFactor(volumes, closes) {
   const window = volumes.slice(n - 21, n - 1);
   const avg = window.reduce((a, b) => a + b, 0) / window.length;
   if (!(avg > 0)) return null; // z. B. Indizes/Devisen ohne Volumen
+  if (!(volumes[n - 1] > 0)) return null; // Volumen der letzten Kerze fehlt (Tag noch nicht verbucht)
   const ratio = volumes[n - 1] / avg;
   const dir = Math.sign(closes[n - 1] - closes[n - 2]);
   const score = dir * clamp(ratio - 1, 0, 1);
