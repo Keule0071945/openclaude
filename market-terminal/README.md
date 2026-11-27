@@ -33,6 +33,15 @@ Autovervollständigung (`SAP FA`, `DAX GP 1J`, `HMAP`, `EQS` …), Laufband und 
 DES, GP, VOTUM, FA, ANR, INS, GOV, DEAL, RV, CN (je Wert) sowie WEI, MOV, HMAP, EQS, SIGS, ERN, FX, CMDTY,
 ZINS, KRYPTO, TOP, MON, ALRT, HELP (Markt). `HELP` im Terminal erklärt alle.
 
+**Trading-Werkzeuge:** `BT` (Backtest mit Hebel, Gebühren, Knock-out – ohne Blick in die Zukunft),
+`BTX` (Backtest-Scan über alle Werte), `OPP` (Chancen mit Stop, Ziel, Maximalhebel, Quartalszahlen-Warnung),
+`RISK` (Positionsgröße, Margin, Liquidation, Stop vor Liquidation für Hebel 1–20) und `PORT`
+(Übungsdepot mit 10.000 € virtuell: `BUY SAP 10 X3`, `SHORT DAX 1 X5`, `BUY AAPL 2000€ X2`, `CLOSE ALL`).
+
+> Ergebnis des Backtests (Stand 27.11.2026, ~2 Jahre Tageskerzen): Das technische Votum schlug Kaufen & Halten
+> nur bei einer Minderheit der Werte; Hebel verschlechterte den Median deutlich. Strategien vor echtem Geld
+> mit `BT`/`BTX` und im Übungsdepot prüfen.
+
 
 `web/index.html` ist dieselbe App als einzelne Webseite (Touch-Bedienung, Quer- und Hochformat):
 

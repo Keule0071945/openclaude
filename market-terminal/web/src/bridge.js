@@ -235,6 +235,13 @@
   window.terminal = {
     universe: () => ready.then(buildUniverse),
     candles: (id, tf) => ready.then(() => candlesFor(String(id), String(tf))),
+    daily: (id) =>
+      ready.then(async () => {
+        const spec = parseSymbol(String(id));
+        if (!spec) throw new Error(`Ungültiges Symbol: ${id}`);
+        const provider = spec.provider === 'binance' ? binance : spec.provider === 'demo' ? demoProvider : stocks;
+        return provider.fetchDaily(spec.symbol);
+      }),
     env: () => ready.then(() => ({ ...env })),
     snapshot: () => withHub((h) => ({ ...h.snapshot(), demo: env.demo })),
     addSymbol: (input) => withHub((h) => h.addSymbol(String(input))),

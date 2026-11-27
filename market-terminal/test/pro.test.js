@@ -121,3 +121,16 @@ test('Funktionsverzeichnis: eindeutige Codes, jede mit Beschreibung', () => {
   assert.equal(new Set(codes).size, codes.length);
   for (const f of core.FUNCTIONS) assert.ok(f.name && f.desc && (f.scope === 'sec' || f.scope === 'mkt'));
 });
+
+test('parseCommand: Handelsbefehle fürs Übungsdepot', () => {
+  assert.deepEqual(core.parseCommand('BUY SAP 10 X3', IDS, NAMES), { type: 'trade', side: 1, sec: 'SAP.DE', qty: 10, amount: null, lev: 3 });
+  assert.deepEqual(core.parseCommand('short dax 1 5x', IDS, NAMES), { type: 'trade', side: -1, sec: '^GDAXI', qty: 1, amount: null, lev: 5 });
+  assert.deepEqual(core.parseCommand('BUY AAPL 2000€ HEBEL 2', IDS, NAMES), { type: 'trade', side: 1, sec: 'AAPL', qty: null, amount: 2000, lev: 2 });
+  assert.deepEqual(core.parseCommand('BUY 2,5', IDS, NAMES), { type: 'trade', side: 1, sec: null, qty: 2.5, amount: null, lev: 1 });
+  assert.equal(core.parseCommand('BUY SAP', IDS, NAMES).type, 'error');
+  assert.equal(core.parseCommand('BUY SAP 1 X500', IDS, NAMES).type, 'error');
+  assert.deepEqual(core.parseCommand('CLOSE SAP', IDS, NAMES), { type: 'close', sec: 'SAP.DE' });
+  assert.deepEqual(core.parseCommand('CLOSE ALL', IDS, NAMES), { type: 'close', all: true });
+  assert.deepEqual(core.parseCommand('CLOSE', IDS, NAMES), { type: 'close', sec: null });
+  assert.deepEqual(core.parseCommand('DEPOTRESET', IDS, NAMES), { type: 'resetPaper' });
+});

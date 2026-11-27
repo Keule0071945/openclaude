@@ -23,7 +23,7 @@
   const ratio = (x, d = 1) => (isNum(x) ? de(x, d) : '–');
   const money = (v, ccy) => {
     if (!isNum(v)) return '–';
-    const s = v === 0 ? '0' : fmt.volume(Math.abs(v));
+    const s = Math.abs(v) < 1000 ? fmt.price(Math.abs(v), 2) : fmt.volume(Math.abs(v));
     return `${v < 0 ? '−' : ''}${s}${ccy ? ` ${ccy}` : ''}`;
   };
   const date = (ms) => (isNum(ms) ? fmt.time(ms, 'date') : '–');
@@ -968,12 +968,449 @@
         ['LAYOUT 1/2/4', 'Anzahl der Fenster'],
         ['ADD / DEL', 'Watchlist bearbeiten (ohne Wert: aktueller Wert)'],
         ['ALERT', 'Preisalarm, z. B. ALERT DAX > 26.000'],
+        ['BUY / SHORT', 'Übungsdepot: BUY SAP 10 X3 (10 Stück, Hebel 3) · SHORT DAX 1 X5 · BUY AAPL 2000€ X2 (2.000 € Einsatz)'],
+        ['CLOSE', 'Position schließen: CLOSE SAP · CLOSE ALL · DEPOTRESET'],
         ['1T…5J', 'Chart-Zeitraum, z. B. „AAPL 1J“'],
         ['Kürzel', 'DAX, SPX, DOW, NASDAQ, GOLD, BRENT, BTC, US10Y, EURUSD …'],
       ].flatMap(([k, d]) => [el('b', { text: k }), el('span', { text: d })]),
     ),
     el('div', { class: 'para muted', text: 'Tipp: Einen Wert in irgendeiner Tabelle antippen – alle Wert-Fenster (Chart, Beschreibung, Votum …) springen mit.' }),
   ];
+
+  // ================================================================ Trading-Werkzeuge
+
+  const BT = window.__mtRequire('backtest');
+  const RISK = window.__mtRequire('risk');
+  const IND = window.__mtRequire('indicators');
+
+  const RULES = {
+    votum: { label: 'Votum (Technik)', series: (c, ppy) => BT.signalSeries(c, { periodsPerYear: ppy }) },
+    sma200: {
+      label: 'Kurs > SMA 200',
+      series: (c) => {
+        const s = IND.sma(c.map((x) => x.c), 200);
+        return c.map((x, i) => ({ t: x.t, signal: s[i] === null ? null : x.c > s[i] ? 'BUY' : 'SELL', score: null }));
+      },
+    },
+    cross: {
+      label: 'SMA 50 > SMA 200',
+      series: (c) => {
+        const cl = c.map((x) => x.c);
+        const a = IND.sma(cl, 50);
+        const b = IND.sma(cl, 200);
+        return c.map((x, i) => ({ t: x.t, signal: b[i] === null ? null : a[i] > b[i] ? 'BUY' : 'SELL', score: null }));
+      },
+    },
+  };
+  const LEVS = [1, 2, 3, 5, 10];
+  const NOT_TRADABLE = new Set(['^VIX', '^TNX', '^TYX', '^IRX']);
+
+  const btCache = new Map(); // `${id}|${rule}` → Promise<{candles, series}>
+  function btData(ctx, id, rule, ppy) {
+    const key = `${id}|${rule}|${ctx.state.u.generatedAt || ''}`;
+    if (!btCache.has(key)) {
+      btCache.set(
+        key,
+        ctx.api.daily(id).then(
+          (candles) =>
+            new Promise((resolve) => {
+              // Rechnen nach dem nächsten Frame, damit die Oberfläche nicht blockiert
+              setTimeout(() => resolve({ candles, series: RULES[rule].series(candles, ppy) }), 0);
+            }),
+        ),
+      );
+    }
+    return btCache.get(key);
+  }
+
+  function btTools(ctx, ui, withMode = true) {
+    return [
+      ...Object.entries(RULES).map(([k, r]) => el('button', { class: `chip ${ui.rule === k ? 'on' : ''}`, text: r.label, onclick: () => ((ui.rule = k), ctx.rerender()) })),
+      el('span', { class: 'muted', text: '·' }),
+      withMode ? el('button', { class: `chip ${ui.mode === 'long' ? 'on' : ''}`, text: 'Nur Long', onclick: () => ((ui.mode = 'long'), ctx.rerender()) }) : null,
+      withMode ? el('button', { class: `chip ${ui.mode === 'longshort' ? 'on' : ''}`, text: 'Long + Short', onclick: () => ((ui.mode = 'longshort'), ctx.rerender()) }) : null,
+      el('span', { class: 'muted', text: '· Hebel' }),
+      ...LEVS.map((l) => el('button', { class: `chip ${ui.lev === l ? 'on' : ''}`, text: `${l}×`, onclick: () => ((ui.lev = l), ctx.rerender()) })),
+    ].filter(Boolean);
+  }
+
+  function equityChart(curve) {
+    const W = 640;
+    const H = 170;
+    const P = { l: 46, r: 8, t: 8, b: 18 };
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', String(H));
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Kapitalkurve: Strategie (orange) gegen Kaufen und Halten (grau)');
+    const vals = curve.flatMap((p) => [p.eq, p.bh]).filter(isNum);
+    const lo = Math.min(...vals, 1);
+    const hi = Math.max(...vals, 1);
+    const span = hi - lo || 1;
+    const x = (i) => P.l + (i / Math.max(1, curve.length - 1)) * (W - P.l - P.r);
+    const y = (v) => P.t + (1 - (v - lo) / span) * (H - P.t - P.b);
+    const add = (tag, attrs, text) => {
+      const n = document.createElementNS(SVG, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      if (text !== undefined) n.textContent = text;
+      svg.append(n);
+      return n;
+    };
+    for (const v of [lo, 1, hi]) {
+      add('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), stroke: v === 1 ? '#4a535e' : '#1c2229', 'stroke-dasharray': v === 1 ? '4 3' : '' });
+      add('text', { x: P.l - 4, y: y(v) + 3, 'text-anchor': 'end', fill: '#7d8794', 'font-size': 10 }, `${v >= 1 ? '+' : '−'}${de(Math.abs((v - 1) * 100), 0)} %`);
+    }
+    const line = (key, color, w) =>
+      add('polyline', { points: curve.map((p, i) => `${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(' '), fill: 'none', stroke: color, 'stroke-width': w, 'stroke-linejoin': 'round' });
+    line('bh', '#6b7480', 1.2);
+    line('eq', '#ffa82e', 1.8);
+    add('text', { x: P.l, y: H - 4, fill: '#7d8794', 'font-size': 10 }, fmt.time(curve[0].t, 'date'));
+    add('text', { x: W - P.r, y: H - 4, 'text-anchor': 'end', fill: '#7d8794', 'font-size': 10 }, fmt.time(curve[curve.length - 1].t, 'date'));
+    return svg;
+  }
+
+  F.BT = (ctx) => {
+    const it = ctx.item;
+    const ui = (ctx.panel.ui.BT = ctx.panel.ui.BT || { rule: 'votum', mode: 'long', lev: 1 });
+    ctx.tools(...btTools(ctx, ui));
+    if (NOT_TRADABLE.has(it.id)) return [secHeader(ctx, it), empty('Dieser Wert ist nicht direkt handelbar (Volatilitäts- oder Zinsindex).')];
+    const box = el('div', null, empty('Backtest wird berechnet …'));
+    const ppy = it.cls === 'KRYPTO' ? 365 : 252;
+    btData(ctx, it.id, ui.rule, ppy)
+      .then(({ candles, series }) => {
+        const r = BT.backtest(candles, series, { mode: ui.mode, leverage: ui.lev, feeRate: 0.001, periodsPerYear: ppy });
+        if (!r.ok) return box.replaceChildren(empty(r.reason));
+        const s = r.strategy;
+        const b = r.buyHold;
+        const better = s.total > b.total;
+        const row = (label, sv, bv, f, goodHigh = true) => {
+          const cls = isNum(sv) && isNum(bv) ? ((goodHigh ? sv > bv : sv < bv) ? 'up' : 'down') : '';
+          return el('tr', null, el('td', { text: label }), el('td', { class: `num ${cls}`, text: f(sv) }), el('td', { class: 'num', text: f(bv) }));
+        };
+        const parts = [
+          el(
+            'div',
+            { class: 'vt' },
+            el('span', { class: `sc ${tone(s.total)}`, text: pctF(s.total, 1) }),
+            el('span', { class: 'muted', text: `Strategie gegen ${pctF(b.total, 1)} bei Kaufen & Halten · ${fmt.time(r.from, 'date')} – ${fmt.time(r.to, 'date')}` }),
+            el('span', { class: `sig ${better ? 'sig-buy' : 'sig-sell'}`, text: better ? 'BESSER ALS HALTEN' : 'SCHLECHTER ALS HALTEN' }),
+          ),
+          s.knockedOut ? el('div', { class: 'mode', text: `KNOCK-OUT: Mit Hebel ${ui.lev}× wäre das eingesetzte Kapital an einem einzigen Tag vollständig verloren gewesen.` }) : null,
+          el('div', { style: 'padding:0 6px' }, equityChart(r.curve)),
+          el('div', { class: 'range-l', text: 'Orange = Strategie · Grau = Kaufen & Halten · gestrichelt = Startkapital' }),
+          el(
+            'table',
+            { class: 't' },
+            el('thead', null, el('tr', null, el('th', { text: 'KENNZAHL' }), el('th', { class: 'num', text: `STRATEGIE ${ui.lev}×` }), el('th', { class: 'num', text: 'KAUFEN & HALTEN' }))),
+            el(
+              'tbody',
+              null,
+              row('Gesamtrendite', s.total, b.total, (v) => pctF(v, 1)),
+              row('Rendite pro Jahr', s.cagr, b.cagr, (v) => pctF(v, 1)),
+              row('Größter Einbruch', s.maxDD, b.maxDD, (v) => pctF(v, 1)),
+              row('Sharpe (Rendite je Risiko)', s.sharpe, b.sharpe, (v) => ratio(v, 2)),
+              row('Schwankung p. a.', s.vol, b.vol, (v) => plain(v), false),
+              el('tr', null, el('td', { text: 'Trades · Trefferquote' }), el('td', { class: 'num', text: `${s.trades} · ${plain(s.winRate, 0)}` }), el('td', { class: 'num', text: '1 · –' })),
+              el('tr', null, el('td', { text: 'Zeit im Markt' }), el('td', { class: 'num', text: plain(s.exposure, 0) }), el('td', { class: 'num', text: '100 %' })),
+            ),
+          ),
+          head('LETZTE TRADES'),
+          r.trades.length
+            ? table(ctx, {
+                id: 'BTT',
+                defaultSort: 'in',
+                rows: r.trades.map((t, i) => ({ ...t, id: `t${i}` })),
+                cols: [
+                  { k: 'in', label: 'EINSTIEG', sort: (t) => t.entryT, cell: (t) => fmt.time(t.entryT, 'date') },
+                  { k: 'out', label: 'AUSSTIEG', cell: (t) => (t.open ? 'offen' : fmt.time(t.exitT, 'date')) },
+                  { k: 'sd', label: 'RICHTUNG', cell: (t) => (t.side > 0 ? 'LONG' : 'SHORT'), cls: (t) => (t.side > 0 ? 'up' : 'down') },
+                  { k: 'e', label: 'KURS EIN', num: true, cell: (t) => fmt.price(t.entry) },
+                  { k: 'x', label: 'KURS AUS', num: true, cell: (t) => fmt.price(t.exit) },
+                  { k: 'r', label: `ERGEBNIS ${ui.lev}×`, num: true, sort: (t) => t.ret, cell: (t) => (t.knockout ? 'KNOCK-OUT' : pctF(t.ret, 1)), cls: (t) => tone(t.ret) },
+                ],
+              })
+            : empty('Keine Trades im Zeitraum.'),
+          el('div', {
+            class: 'para muted',
+            text: `Gebühr 0,1 % je Umschichtung, Hebel täglich angepasst (wie Faktor-Zertifikate). Signal am Tagesschluss, Position ab dem nächsten Tag – ohne Blick in die Zukunft. Beim Votum wird nur die Technik-Hälfte geprüft (Fundamentaldaten gibt es nicht rückwirkend). Vergangene Ergebnisse sind keine Garantie.`,
+          }),
+        ];
+        box.replaceChildren(...parts.filter(Boolean));
+      })
+      .catch((err) => box.replaceChildren(empty(`Backtest nicht möglich: ${err.message}`)));
+    return [secHeader(ctx, it), box];
+  };
+
+  F.BTX = (ctx) => {
+    const ui = (ctx.panel.ui.BTX = ctx.panel.ui.BTX || { rule: 'votum', mode: 'long', lev: 1 });
+    ctx.tools(...btTools(ctx, ui));
+    const items = ctx.state.u.items.filter((x) => !NOT_TRADABLE.has(x.id) && x.cls !== 'DEVISE');
+    const box = el('div', null, empty(`Backtest läuft für ${items.length} Werte …`));
+    const token = (ctx.panel.btxToken = (ctx.panel.btxToken || 0) + 1);
+    (async () => {
+      const rows = [];
+      for (const it of items) {
+        if (ctx.panel.btxToken !== token) return; // überholt
+        try {
+          const ppy = it.cls === 'KRYPTO' ? 365 : 252;
+          const { candles, series } = await btData(ctx, it.id, ui.rule, ppy);
+          const r = BT.backtest(candles, series, { mode: ui.mode, leverage: ui.lev, feeRate: 0.001, periodsPerYear: ppy });
+          if (r.ok) rows.push({ id: it.id, name: it.name, cls: it.cls, group: it.group, r });
+        } catch {
+          /* Wert überspringen */
+        }
+        if (rows.length % 8 === 0) box.replaceChildren(empty(`Backtest läuft … ${rows.length}/${items.length}`));
+      }
+      if (ctx.panel.btxToken !== token) return;
+      const med = (a) => {
+        const v = a.filter(isNum).sort((x, y) => x - y);
+        return v.length ? v[Math.floor(v.length / 2)] : null;
+      };
+      const beat = rows.filter((x) => x.r.strategy.total > x.r.buyHold.total).length;
+      const ko = rows.filter((x) => x.r.strategy.knockedOut).length;
+      box.replaceChildren(
+        kv([
+          ['Werte', String(rows.length)],
+          ['Strategie schlägt Halten', `${beat} von ${rows.length}`, beat > rows.length / 2 ? 'up' : 'down'],
+          ['Median Strategie', pctF(med(rows.map((x) => x.r.strategy.total)), 1), tone(med(rows.map((x) => x.r.strategy.total)))],
+          ['Median Kaufen & Halten', pctF(med(rows.map((x) => x.r.buyHold.total)), 1), tone(med(rows.map((x) => x.r.buyHold.total)))],
+          ['Median größter Einbruch', pctF(med(rows.map((x) => x.r.strategy.maxDD)), 1)],
+          ['Knock-outs', String(ko), ko ? 'down' : ''],
+        ]),
+        table(ctx, {
+          id: 'BTXT',
+          defaultSort: 'diff',
+          rows,
+          onRow: (x) => ctx.setSec(x.id),
+          selected: ctx.state.sec,
+          cols: [
+            C.sym,
+            { k: 'nm', label: 'NAME', cell: (x) => shortName(x), cls: () => 'name' },
+            { k: 'st', label: `STRATEGIE ${ui.lev}×`, num: true, sort: (x) => x.r.strategy.total, cell: (x) => (x.r.strategy.knockedOut ? 'KNOCK-OUT' : pctF(x.r.strategy.total, 1)), cls: (x) => tone(x.r.strategy.total) },
+            { k: 'bh', label: 'HALTEN', num: true, sort: (x) => x.r.buyHold.total, cell: (x) => pctF(x.r.buyHold.total, 1), cls: (x) => tone(x.r.buyHold.total) },
+            { k: 'diff', label: 'DIFFERENZ', num: true, sort: (x) => x.r.strategy.total - x.r.buyHold.total, cell: (x) => pctF(x.r.strategy.total - x.r.buyHold.total, 1), cls: (x) => tone(x.r.strategy.total - x.r.buyHold.total) },
+            { k: 'dd', label: 'MAX. EINBRUCH', num: true, sort: (x) => x.r.strategy.maxDD, cell: (x) => pctF(x.r.strategy.maxDD, 1) },
+            { k: 'sh', label: 'SHARPE', num: true, sort: (x) => x.r.strategy.sharpe, cell: (x) => ratio(x.r.strategy.sharpe, 2) },
+            { k: 'tr', label: 'TRADES', num: true, sort: (x) => x.r.strategy.trades, cell: (x) => String(x.r.strategy.trades) },
+            { k: 'wr', label: 'TREFFER', num: true, sort: (x) => x.r.strategy.winRate, cell: (x) => plain(x.r.strategy.winRate, 0) },
+          ],
+        }),
+        el('div', { class: 'para muted', text: 'Gleiche Regeln für alle Werte, Gebühr 0,1 % je Umschichtung, ohne Blick in die Zukunft. Ein Wert, der in der Vergangenheit gut lief, muss das künftig nicht tun.' }),
+      );
+    })();
+    return [box];
+  };
+
+  F.OPP = (ctx) => {
+    const ui = (ctx.panel.ui.OPP = ctx.panel.ui.OPP || { side: 0 });
+    ctx.tools(
+      ...[
+        ['Alle', 0],
+        ['Long', 1],
+        ['Short', -1],
+      ].map(([label, v]) => el('button', { class: `chip ${ui.side === v ? 'on' : ''}`, text: label, onclick: () => ((ui.side = v), ctx.rerender()) })),
+      el('span', { class: 'muted', style: 'margin-left:auto', text: 'Stop/Ziel = 2×/3× ATR · Max. Hebel: Liquidation erst hinter dem Stop' }),
+    );
+    const now = Date.now();
+    const rows = [];
+    for (const it of ctx.state.u.items) {
+      const a = it.analysis;
+      if (!a || !a.ok || NOT_TRADABLE.has(it.id) || Math.abs(a.score) < 15) continue;
+      const side = a.score > 0 ? 1 : -1;
+      if (ui.side && side !== ui.side) continue;
+      const q = quoteOf(ctx, it) || {};
+      const atr = a.indicators && a.indicators.atr14;
+      if (!isNum(q.price) || !isNum(atr)) continue;
+      const stop = q.price - side * 2 * atr;
+      const target = q.price + side * 3 * atr;
+      const ed = it.fund && it.fund.earningsDate;
+      const days = isNum(ed) && ed >= now - DAY ? core.daysUntil(ed, now) : null;
+      const strength = Math.abs(a.score) * (a.confidence / 100);
+      rows.push({ ...it, side, stop, target, stopDist: Math.abs(q.price - stop) / q.price, maxLev: RISK.maxSafeLeverage(q.price, stop), days, strength });
+    }
+    return [
+      el('div', {
+        class: 'mode',
+        text: 'Hinweis aus dem Backtest (BTX): Das technische Votum hat Kaufen & Halten in den letzten ~2 Jahren meist NICHT geschlagen, und Hebel hat die Ergebnisse verschlechtert. Diese Liste zeigt Kandidaten, keine Gewinngarantie – vor jedem Trade BT und RISK prüfen.',
+      }),
+      rows.length
+        ? table(ctx, {
+            id: 'OPPT',
+            defaultSort: 'str',
+            rows,
+            selected: ctx.state.sec,
+            onRow: onRowSec(ctx),
+            cols: [
+              C.sym,
+              C.name(ctx),
+              { k: 'sd', label: 'RICHTUNG', sort: (r) => r.side, cell: (r) => (r.side > 0 ? 'LONG' : 'SHORT'), cls: (r) => (r.side > 0 ? 'up' : 'down') },
+              C.votum,
+              { k: 'str', label: 'STÄRKE', num: true, sort: (r) => r.strength, cell: (r) => String(Math.round(r.strength)) },
+              C.price(ctx),
+              { k: 'st', label: 'STOP', num: true, cell: (r) => fmt.price(r.stop) },
+              { k: 'tg', label: 'ZIEL', num: true, cell: (r) => fmt.price(r.target) },
+              { k: 'sdst', label: 'STOP-ABST.', num: true, sort: (r) => r.stopDist, cell: (r) => plain(r.stopDist) },
+              { k: 'ml', label: 'MAX. HEBEL', num: true, sort: (r) => r.maxLev, cell: (r) => (isNum(r.maxLev) ? `${r.maxLev}×` : '–') },
+              { k: 'ern', label: 'ZAHLEN IN', num: true, sort: (r) => r.days, cell: (r) => (isNum(r.days) ? `${r.days} T.` : '–'), cls: (r) => (isNum(r.days) && r.days <= 14 ? 'down' : '') },
+            ],
+          })
+        : empty('Aktuell keine Signale mit |Score| ≥ 15.'),
+      el('div', { class: 'para muted', text: 'Rot markierte Quartalszahlen in ≤ 14 Tagen bedeuten Kurssprung-Risiko über den Stop hinweg (Gap).' }),
+    ];
+  };
+
+  F.RISK = (ctx) => {
+    const it = ctx.item;
+    const q = quoteOf(ctx, it) || {};
+    const a = it.analysis;
+    const atr = a && a.ok && a.indicators ? a.indicators.atr14 : null;
+    const fx = core.eurRates(Object.fromEntries(ctx.state.u.items.filter((x) => x.cls === 'DEVISE').map((x) => [x.id, quoteOf(ctx, x)])));
+    const ccy = q.currency || 'EUR';
+    const rate = ccy === 'EUR' ? 1 : fx[ccy];
+    const ui = (ctx.panel.ui.RISK = ctx.panel.ui.RISK || { equity: 10000, riskPct: 1, side: a && a.ok && a.score < 0 ? -1 : 1 });
+    const num = (id, value, label, onSet) =>
+      el(
+        'label',
+        { class: 'muted' },
+        `${label} `,
+        el('input', {
+          id: `${id}-${ctx.panel.ui.idx || 0}`,
+          value: String(value),
+          inputmode: 'decimal',
+          style: 'width:90px',
+          onchange: (ev) => {
+            const v = Number(String(ev.target.value).replace(/\./g, '').replace(',', '.'));
+            if (Number.isFinite(v) && v > 0) {
+              onSet(v);
+              ctx.rerender();
+            }
+          },
+        }),
+      );
+    ctx.tools(
+      num('eq', ui.equity, 'Konto €', (v) => (ui.equity = v)),
+      num('rp', ui.riskPct, 'Risiko %', (v) => (ui.riskPct = Math.min(10, v))),
+      el('button', { class: `chip ${ui.side === 1 ? 'on' : ''}`, text: 'LONG', onclick: () => ((ui.side = 1), ctx.rerender()) }),
+      el('button', { class: `chip ${ui.side === -1 ? 'on' : ''}`, text: 'SHORT', onclick: () => ((ui.side = -1), ctx.rerender()) }),
+    );
+    if (!isNum(q.price) || !isNum(atr)) return [secHeader(ctx, it), empty('Für diesen Wert fehlen Kurs oder Volatilität (ATR).')];
+    if (!isNum(rate)) return [secHeader(ctx, it), empty(`Kein Wechselkurs EUR/${ccy} verfügbar.`)];
+    const stop = q.price - ui.side * 2 * atr;
+    const target = q.price + ui.side * 3 * atr;
+    const eqCcy = ui.equity * rate;
+    const plans = [1, 2, 3, 5, 10, 20].map((lev) => ({ lev, p: RISK.positionPlan({ equity: eqCcy, riskPct: ui.riskPct / 100, entry: q.price, stop, target, leverage: lev, side: ui.side }) }));
+    const safe = RISK.maxSafeLeverage(q.price, stop);
+    const toE = (v) => (isNum(v) ? v / rate : null);
+    return [
+      secHeader(ctx, it),
+      kv([
+        ['Einstieg', fmt.price(q.price)],
+        ['Stop (2× ATR)', fmt.price(stop)],
+        ['Ziel (3× ATR)', fmt.price(target)],
+        ['Stop-Abstand', plain(Math.abs(q.price - stop) / q.price)],
+        ['Risiko je Trade', `${money(ui.equity * (ui.riskPct / 100), 'EUR')} (${de(ui.riskPct, 1)} %)`],
+        ['Max. sinnvoller Hebel', isNum(safe) ? `${safe}×` : '–', 'amber'],
+      ]),
+      el(
+        'table',
+        { class: 't' },
+        el(
+          'thead',
+          null,
+          el('tr', null, ['HEBEL', 'STÜCK', 'NOMINAL €', 'MARGIN €', 'LIQUIDATION', 'STOP GREIFT VORHER?', 'VERLUST AM STOP €', 'GEWINN AM ZIEL €'].map((h, i) => el('th', { class: i ? 'num' : '', text: h }))),
+        ),
+        el(
+          'tbody',
+          null,
+          plans.map(({ lev, p }) =>
+            p.ok
+              ? el(
+                  'tr',
+                  null,
+                  el('td', { class: 'sym', text: `${lev}×` }),
+                  el('td', { class: 'num', text: p.qty >= 10 ? Math.floor(p.qty).toLocaleString('de-DE') : de(p.qty, 3) }),
+                  el('td', { class: 'num', text: money(toE(p.notional)) }),
+                  el('td', { class: 'num', text: `${money(toE(p.margin))}${p.capped ? ' (max.)' : ''}` }),
+                  el('td', { class: 'num', text: lev === 1 ? 'keine' : fmt.price(p.liquidation) }),
+                  el('td', { class: `num ${lev === 1 || p.stopBeforeLiq ? 'up' : 'down'}`, text: lev === 1 || p.stopBeforeLiq ? 'JA' : 'NEIN – Liquidation zuerst' }),
+                  el('td', { class: 'num down', text: money(toE(-p.lossAtStop)) }),
+                  el('td', { class: 'num up', text: money(toE(p.gainAtTarget)) }),
+                )
+              : el('tr', null, el('td', { class: 'sym', text: `${lev}×` }), el('td', { colspan: '7', text: p.reason })),
+          ),
+        ),
+      ),
+      el('div', {
+        class: 'para muted',
+        text: 'Die Stückzahl richtet sich nach dem Risiko am Stop, nicht nach dem Hebel: Mehr Hebel bindet weniger Margin, erhöht aber nicht den geplanten Verlust – bis die Liquidation vor dem Stop liegt. Dann verliert man die Margin, bevor der Stop greift. Kurslücken (z. B. nach Quartalszahlen) können den Stop überspringen.',
+      }),
+    ];
+  };
+
+  F.PORT = (ctx) => {
+    const pf = ctx.state.paperView();
+    if (!pf) return [empty('Übungsdepot nicht verfügbar.')];
+    const out = [
+      kv([
+        ['Depotwert', money(pf.equity, 'EUR'), tone(pf.total)],
+        ['Seit Start', pctF(pf.total, 2), tone(pf.total)],
+        ['Freies Kapital', money(pf.cash, 'EUR')],
+        ['Gebundene Margin', money(pf.margin, 'EUR')],
+        ['Offene G/V', money(pf.unrealized, 'EUR'), tone(pf.unrealized)],
+        ['Startkapital', money(pf.state.start, 'EUR')],
+      ]),
+      head('OFFENE POSITIONEN'),
+    ];
+    out.push(
+      pf.rows.length
+        ? table(ctx, {
+            id: 'PORTP',
+            rows: pf.rows.map((r) => ({ ...r, id: r.id, key: r.key })),
+            onRow: (r) => ctx.setSec(r.id),
+            cols: [
+              { k: 's', label: 'WERT', cell: (r) => r.id.replace(/^BIN:/, ''), cls: () => 'sym' },
+              { k: 'sd', label: 'RICHTUNG', cell: (r) => `${r.side > 0 ? 'LONG' : 'SHORT'} ${r.leverage}×`, cls: (r) => (r.side > 0 ? 'up' : 'down') },
+              { k: 'q', label: 'STÜCK', num: true, cell: (r) => (r.qty >= 10 ? r.qty.toLocaleString('de-DE') : de(r.qty, 4)) },
+              { k: 'e', label: 'EINSTIEG', num: true, cell: (r) => fmt.price(r.entry) },
+              { k: 'p', label: 'KURS', num: true, cell: (r) => fmt.price(r.price), cls: () => 'white' },
+              { k: 'm', label: 'MARGIN €', num: true, cell: (r) => money(r.margin) },
+              { k: 'pl', label: 'G/V €', num: true, sort: (r) => r.pnl, cell: (r) => money(r.pnl), cls: (r) => tone(r.pnl) },
+              { k: 'pp', label: 'AUF MARGIN', num: true, sort: (r) => r.pnlPct, cell: (r) => pctF(r.pnlPct, 1), cls: (r) => tone(r.pnlPct) },
+              { k: 'lq', label: 'LIQUIDATION', num: true, cell: (r) => fmt.price(r.liq), cls: () => 'down' },
+              { k: 'x', label: '', cell: (r) => el('button', { class: 'chip', text: 'SCHLIESSEN', onclick: (ev) => (ev.stopPropagation(), ctx.state.paperClose(r.key)) }) },
+            ],
+          })
+        : empty('Keine offenen Positionen. Beispiel: BUY SAP 10 X3 · SHORT DAX 1 X5 · BUY AAPL 2000€ X2'),
+    );
+    const hist = [...pf.state.history].reverse().slice(0, 30);
+    out.push(head('VERLAUF'));
+    out.push(
+      hist.length
+        ? table(ctx, {
+            id: 'PORTH',
+            rows: hist.map((h, i) => ({ ...h, sym: h.id, id: `h${i}` })),
+            cols: [
+              { k: 't', label: 'ZEIT', cell: (h) => fmt.time(h.time, 'dateTime') },
+              { k: 'ty', label: 'AKTION', cell: (h) => ({ open: 'ERÖFFNET', close: 'GESCHLOSSEN', liquidation: 'LIQUIDIERT' })[h.type] || h.type, cls: (h) => (h.type === 'liquidation' ? 'down' : '') },
+              { k: 's', label: 'WERT', cell: (h) => h.sym.replace(/^BIN:/, ''), cls: () => 'sym' },
+              { k: 'sd', label: 'RICHTUNG', cell: (h) => `${h.side > 0 ? 'LONG' : 'SHORT'}${h.leverage ? ` ${h.leverage}×` : ''}` },
+              { k: 'p', label: 'KURS', num: true, cell: (h) => fmt.price(h.price) },
+              { k: 'pl', label: 'ERGEBNIS €', num: true, cell: (h) => (isNum(h.pnl) ? money(h.pnl) : `Gebühr ${money(h.fee)}`), cls: (h) => tone(h.pnl) },
+            ],
+          })
+        : empty('Noch keine Trades.'),
+    );
+    out.push(
+      el(
+        'div',
+        { class: 'para' },
+        el('button', { class: 'chip', text: 'DEPOT ZURÜCKSETZEN', onclick: () => ctx.state.paperReset() }),
+        el('span', { class: 'muted', text: '  Virtuelles Geld – zum Üben. Gebühr 0,1 % je Kauf/Verkauf, Liquidation bei aufgebrauchter Margin.' }),
+      ),
+    );
+    return out;
+  };
 
   window.MT.proFunctions = F;
   window.MT.proShortName = shortName;

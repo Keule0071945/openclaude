@@ -20,6 +20,11 @@ const FUNCTIONS = [
   { code: 'DEAL', scope: 'sec', name: 'Verträge & Deals', desc: 'Wesentliche Verträge, Übernahmen (SEC 8-K)' },
   { code: 'RV', scope: 'sec', name: 'Peer-Vergleich', desc: 'Bewertung und Wachstum gegenüber der Branche' },
   { code: 'CN', scope: 'sec', name: 'Nachrichten', desc: 'Schlagzeilen zum Wert' },
+  { code: 'BT', scope: 'sec', name: 'Backtest', desc: 'Hätte die Strategie Geld verdient? Mit Hebel, Gebühren, Knock-out' },
+  { code: 'RISK', scope: 'sec', name: 'Hebelrechner', desc: 'Positionsgröße, Margin, Liquidation, Stop vor Liquidation' },
+  { code: 'OPP', scope: 'mkt', name: 'Chancen', desc: 'Stärkste Long- und Short-Setups mit Stop, Ziel, Maximalhebel' },
+  { code: 'BTX', scope: 'mkt', name: 'Backtest-Scan', desc: 'Strategie gegen Kaufen & Halten für alle Werte' },
+  { code: 'PORT', scope: 'mkt', name: 'Übungsdepot', desc: 'Virtuell handeln mit Hebel: BUY SAP 10 X3, SHORT DAX 1 X5' },
   { code: 'WEI', scope: 'mkt', name: 'Weltindizes', desc: 'Aktienindizes nach Region' },
   { code: 'MOV', scope: 'mkt', name: 'Bewegungen', desc: 'Größte Gewinner und Verlierer' },
   { code: 'HMAP', scope: 'mkt', name: 'Heatmap', desc: 'Aktien nach Börsenwert und Tagesveränderung' },
@@ -163,6 +168,14 @@ function parseCommand(input, ids, names) {
     return { type: 'alert', target, op: m[2].startsWith('>') ? '>=' : '<=', price };
   }
   if (a === 'POLL' && /^\d+$/.test(rest[0] || '')) return { type: 'poll', seconds: Number(rest[0]) };
+  if (a === 'BUY' || a === 'KAUF' || a === 'LONG' || a === 'SHORT') return parseTrade(a === 'SHORT' ? -1 : 1, rest, ids, names);
+  if (a === 'CLOSE' || a === 'SCHLIESSEN') {
+    if (rest[0] === 'ALL' || rest[0] === 'ALLE') return { type: 'close', all: true };
+    const sec = rest.length ? resolveSecurity(rest.join(' '), ids, names) : null;
+    if (rest.length && !sec) return { type: 'error', message: `Unbekannt: ${rest.join(' ')}` };
+    return { type: 'close', sec };
+  }
+  if (a === 'DEPOTRESET') return { type: 'resetPaper' };
 
   let fn = null;
   let tf = null;
@@ -190,6 +203,36 @@ function parseCommand(input, ids, names) {
   if (words.length && !sec) return { type: 'error', message: `Unbekannt: ${words.join(' ')}` };
   if (tf && !fn) fn = 'GP';
   return { type: 'go', fn, sec, tf };
+}
+
+/**
+ * Handelsbefehl fürs Übungsdepot: BUY SAP 10 X3 · SHORT DAX 1 X5 · BUY AAPL 2000€ X2 · BUY 5 (aktueller Wert)
+ */
+function parseTrade(side, toks, ids, names) {
+  let qty = null;
+  let amount = null;
+  let lev = 1;
+  const words = [];
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    let m;
+    if ((m = /^X(\d+(?:[.,]\d+)?)$/.exec(t)) || (m = /^(\d+(?:[.,]\d+)?)X$/.exec(t))) {
+      lev = Number(m[1].replace(',', '.'));
+    } else if (t === 'HEBEL' && /^\d+$/.test(toks[i + 1] || '')) {
+      lev = Number(toks[++i]);
+    } else if ((m = /^(\d+(?:[.,]\d+)?)(€|EUR)$/.exec(t))) {
+      amount = Number(m[1].replace(',', '.'));
+    } else if (/^\d+(?:[.,]\d+)?$/.test(t)) {
+      qty = Number(t.replace(',', '.'));
+    } else {
+      words.push(t);
+    }
+  }
+  const sec = words.length ? resolveSecurity(words.join(' '), ids, names) : null;
+  if (words.length && !sec) return { type: 'error', message: `Unbekannt: ${words.join(' ')}` };
+  if (!(lev >= 1 && lev <= 100)) return { type: 'error', message: 'Hebel zwischen 1 und 100' };
+  if (!(qty > 0) && !(amount > 0)) return { type: 'error', message: 'Stückzahl oder Betrag fehlt, z. B. BUY SAP 10 X3 oder BUY SAP 2000€' };
+  return { type: 'trade', side, sec, qty, amount, lev };
 }
 
 /** Vorschläge für die Autovervollständigung. */

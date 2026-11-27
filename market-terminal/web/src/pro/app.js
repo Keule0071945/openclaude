@@ -14,6 +14,8 @@
   const $ = (id) => document.getElementById(id);
 
   const UI_KEY = 'meridian-pro-ui-v1';
+  const PAPER_KEY = 'meridian-paper-v1';
+  const PAPER = window.__mtRequire('paper');
   const DEFAULT_PANELS = [
     { fn: 'MON', tf: '6M' },
     { fn: 'GP', tf: '6M' },
@@ -47,6 +49,76 @@
         .filter(Boolean);
     },
   };
+
+  // ================================================================ Übungsdepot
+
+  function loadPaper() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PAPER_KEY) || 'null');
+      if (raw && raw.v === 1 && Array.isArray(raw.positions) && Array.isArray(raw.history) && typeof raw.cash === 'number') return raw;
+    } catch {
+      /* neu anlegen */
+    }
+    return PAPER.create();
+  }
+  function savePaper() {
+    try {
+      localStorage.setItem(PAPER_KEY, JSON.stringify(state.paper));
+    } catch {
+      /* privat/gesperrt: Depot gilt nur für diese Sitzung */
+    }
+  }
+  function quoteFor(id) {
+    return state.live.get(id) || (state.byId.get(id) || {}).quote || (state.hub.get(id) || {}).quote || null;
+  }
+  function fxRates() {
+    const quotes = {};
+    for (const it of state.u.items) if (it.cls === 'DEVISE') quotes[it.id] = quoteFor(it.id);
+    const r = core.eurRates(quotes);
+    if (r.USD) {
+      r.USDT = r.USD; // Stablecoins ≈ US-Dollar
+      r.USDC = r.USD;
+      r.FDUSD = r.USD;
+    }
+    return r;
+  }
+  state.paper = loadPaper();
+  state.paperView = () => {
+    const priceOf = (id) => {
+      const q = quoteFor(id);
+      return q && q.price > 0 ? q.price : null;
+    };
+    const m = PAPER.mark(state.paper, priceOf, fxRates());
+    if (m.liquidated.length) {
+      state.paper = m.state;
+      savePaper();
+      for (const p of m.liquidated) toast(`LIQUIDIERT: ${p.id} ${p.side > 0 ? 'LONG' : 'SHORT'} ${p.leverage}× bei ${fmt.price(p.liq)}`, 'err');
+    }
+    return m;
+  };
+  state.paperClose = (key) => {
+    const pos = state.paper.positions.find((p) => p.key === key);
+    if (!pos) return;
+    const q = quoteFor(pos.id);
+    const r = PAPER.closePosition(state.paper, key, q && q.price, fxRates());
+    if (r.error) return toast(r.error, 'err');
+    state.paper = r.state;
+    savePaper();
+    const last = state.paper.history[state.paper.history.length - 1];
+    toast(`${pos.id} geschlossen: ${last.pnl >= 0 ? '+' : ''}${fmt.price(last.pnl, 2)} €`, last.pnl >= 0 ? 'ok' : 'err');
+    renderFn('PORT');
+  };
+  state.paperReset = () => {
+    state.paper = PAPER.create();
+    savePaper();
+    toast('Übungsdepot zurückgesetzt (10.000 €)', 'ok');
+    renderFn('PORT');
+  };
+  function renderFn(code) {
+    state.panels.forEach((p, i) => {
+      if (p.fn === code && !panelEls[i].root.hidden) renderPanel(i);
+    });
+  }
 
   function loadUi() {
     try {
@@ -153,7 +225,7 @@
       rerender: () => renderPanel(i),
       tools: (...nodes) => {
         toolsUsed = true;
-        pe.tools.replaceChildren(...nodes.flat());
+        pe.tools.replaceChildren(...nodes.flat().filter((n) => n !== null && n !== undefined && n !== false));
       },
     };
 
@@ -169,7 +241,7 @@
     }
     pe.tools.hidden = !toolsUsed;
     if (!toolsUsed) pe.tools.replaceChildren();
-    pe.body.replaceChildren(...nodes);
+    pe.body.replaceChildren(...nodes.flat().filter((n) => n !== null && n !== undefined && n !== false));
     pe.body.scrollTop = scroll;
     pe.root.classList.toggle('focus', state.focus === i);
   }
@@ -403,6 +475,35 @@
         toast(`Alarm: ${id} ${c.op === '>=' ? '≥' : '≤'} ${fmt.price(c.price)}`, 'ok');
         return;
       }
+      case 'trade': {
+        const id = c.sec || state.sec;
+        if (!id) return toast('Wert angeben, z. B. BUY SAP 10 X3', 'err');
+        const q = quoteFor(id);
+        if (!q || !(q.price > 0)) return toast(`Kein Kurs für ${id}`, 'err');
+        const fx = fxRates();
+        const ccy = q.currency || 'EUR';
+        const rate = ccy === 'EUR' ? 1 : fx[ccy];
+        // Betrag in € = Einsatz (Margin); Nominal = Einsatz × Hebel
+        const qty = c.qty || (rate ? (c.amount * c.lev * rate) / q.price : null);
+        if (!(qty > 0)) return toast(`Kein Wechselkurs für ${ccy}`, 'err');
+        const r = PAPER.open(state.paper, { id, side: c.side, qty, price: q.price, currency: ccy, leverage: c.lev }, fx);
+        if (r.error) return toast(r.error, 'err');
+        state.paper = r.state;
+        savePaper();
+        const pos = state.paper.positions[state.paper.positions.length - 1];
+        toast(`${c.side > 0 ? 'LONG' : 'SHORT'} ${id} ${c.lev}× · ${qty >= 10 ? Math.round(qty) : qty.toFixed(4)} Stück zu ${fmt.price(q.price)} · Liquidation ${fmt.price(pos.liq)}`, 'ok');
+        if (!state.panels.some((p, i) => p.fn === 'PORT' && !panelEls[i].root.hidden)) setFn('PORT');
+        else renderFn('PORT');
+        return;
+      }
+      case 'close': {
+        const targets = c.all ? state.paper.positions : state.paper.positions.filter((p) => p.id === (c.sec || state.sec));
+        if (!targets.length) return toast('Keine passende offene Position', 'err');
+        for (const p of [...targets]) state.paperClose(p.key);
+        return;
+      }
+      case 'resetPaper':
+        return state.paperReset();
       case 'poll': {
         const s = await api.updateSettings({ pollSeconds: c.seconds });
         return toast(`Abfrageintervall ${s.pollSeconds} s`, 'ok');
@@ -452,8 +553,8 @@
 
   // ================================================================ Funktionstasten
 
-  const SEC_KEYS = ['DES', 'GP', 'VOTUM', 'FA', 'ANR', 'INS', 'GOV', 'DEAL', 'RV', 'CN'];
-  const MKT_KEYS = ['WEI', 'MOV', 'HMAP', 'EQS', 'SIGS', 'ERN', 'FX', 'CMDTY', 'ZINS', 'KRYPTO', 'TOP', 'MON', 'ALRT', 'HELP'];
+  const SEC_KEYS = ['DES', 'GP', 'VOTUM', 'BT', 'RISK', 'FA', 'ANR', 'INS', 'GOV', 'DEAL', 'RV', 'CN'];
+  const MKT_KEYS = ['OPP', 'BTX', 'PORT', 'WEI', 'MOV', 'HMAP', 'EQS', 'SIGS', 'ERN', 'FX', 'CMDTY', 'ZINS', 'KRYPTO', 'TOP', 'MON', 'ALRT', 'HELP'];
 
   function renderKeys() {
     const cur = state.panels[state.focus].fn;
@@ -526,7 +627,7 @@
         if (panelEls[i].root.hidden) return;
         // Chart-Fenster nicht bei jedem Tick neu aufbauen
         if (p.fn === 'GP') return;
-        if (p.fn === 'MON' || p.fn === 'KRYPTO' || (core.FN[p.fn].scope === 'sec' && state.live.has(state.sec))) renderPanel(i);
+        if (p.fn === 'MON' || p.fn === 'KRYPTO' || p.fn === 'PORT' || (core.FN[p.fn].scope === 'sec' && state.live.has(state.sec))) renderPanel(i);
       });
     }, 1500);
   }
