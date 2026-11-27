@@ -840,3 +840,58 @@ select:focus {
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* ---------------------------------------------------------------- Gesamtvotum & Flüsse */
+.rec-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--muted);
+}
+.rec-split b {
+  font-variant-numeric: tabular-nums;
+}
+.tab-body .levels {
+  grid-template-columns: 1fr;
+}
+.flow-summary {
+  margin-top: 6px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.votes {
+  display: flex;
+  height: 18px;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.vote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #000;
+  min-width: 16px;
+}
+.v-sb {
+  background: #15803d;
+  color: #ecfdf5;
+}
+.v-b {
+  background: var(--up);
+}
+.v-h {
+  background: #64748b;
+}
+.v-s {
+  background: var(--down);
+}
+.v-ss {
+  background: #b91c1c;
+  color: #fef2f2;
+}
+.list-item.section-title {
+  padding-top: 12px;
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+}

@@ -22,6 +22,7 @@ const LIVE_URL =
 const MODULES = {
   indicators: 'src/core/indicators.js',
   recommend: 'src/core/recommend.js',
+  fundamental: 'src/core/fundamental.js',
   live: 'src/core/live.js',
   symbols: 'src/core/symbols.js',
   http: 'src/main/http.js',

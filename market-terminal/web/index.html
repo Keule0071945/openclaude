@@ -853,6 +853,61 @@ select:focus {
   background: transparent;
 }
 
+/* ---------------------------------------------------------------- Gesamtvotum & Flüsse */
+.rec-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--muted);
+}
+.rec-split b {
+  font-variant-numeric: tabular-nums;
+}
+.tab-body .levels {
+  grid-template-columns: 1fr;
+}
+.flow-summary {
+  margin-top: 6px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.votes {
+  display: flex;
+  height: 18px;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.vote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #000;
+  min-width: 16px;
+}
+.v-sb {
+  background: #15803d;
+  color: #ecfdf5;
+}
+.v-b {
+  background: var(--up);
+}
+.v-h {
+  background: #64748b;
+}
+.v-s {
+  background: var(--down);
+}
+.v-ss {
+  background: #b91c1c;
+  color: #fef2f2;
+}
+.list-item.section-title {
+  padding-top: 12px;
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+}
+
 /* Ergänzungen für die Web-/iPad-Version (nach styles.css geladen). */
 
 html,
@@ -1744,6 +1799,166 @@ function analyze(candles, opts = {}) {
 module.exports = { analyze, classify, SIGNALS, THRESHOLDS, HYSTERESIS, MIN_CANDLES, WEIGHTS };
 
 };
+defs["fundamental"] = function (module, exports, require) {
+'use strict';
+
+/**
+ * Fundamental- und Fluss-Bewertung: Analystenkonsens, Wachstum, Cashflow &
+ * Bilanz, Insider-Aktivität, Staatsaufträge, Leerverkäufe. Jeder Faktor liefert
+ * einen Teil-Score in [-1, 1]; fehlende Faktoren entfallen (Gewichte werden
+ * renormiert). Das Gesamtvotum kombiniert Technik und Fundamental je zur Hälfte.
+ *
+ * Regelbasierte Heuristik – keine Anlageberatung.
+ */
+
+const { classify } = require('./recommend');
+
+const clamp = (x, lo = -1, hi = 1) => Math.min(hi, Math.max(lo, x));
+const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+const pct = (x, d = 1) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(d)} %`;
+
+function money(v, ccy = '') {
+  if (!isNum(v)) return '–';
+  const a = Math.abs(v);
+  const s = a >= 1e12 ? `${(v / 1e12).toFixed(2)} Bio.` : a >= 1e9 ? `${(v / 1e9).toFixed(2)} Mrd.` : a >= 1e6 ? `${(v / 1e6).toFixed(1)} Mio.` : `${Math.round(v).toLocaleString('de-DE')}`;
+  return ccy ? `${s} ${ccy}` : s;
+}
+
+const WEIGHTS = { analyst: 0.25, growth: 0.2, cash: 0.2, insider: 0.15, gov: 0.1, short: 0.1 };
+const LABELS = {
+  analyst: 'Analystenkonsens',
+  growth: 'Wachstum',
+  cash: 'Cashflow & Bilanz',
+  insider: 'Insider (6 Mon.)',
+  gov: 'Staatsaufträge (USA)',
+  short: 'Leerverkäufe',
+};
+
+function analystFactor(a, price) {
+  if (!a || !isNum(a.mean) || !(a.count >= 3)) return null;
+  const s1 = clamp((3 - a.mean) / 1.5); // 1 = Strong Buy … 5 = Sell
+  let s2 = null;
+  let up = null;
+  if (isNum(a.target) && isNum(price) && price > 0) {
+    up = a.target / price - 1;
+    s2 = clamp(up / 0.25);
+  }
+  const score = s2 === null ? s1 : (s1 + s2) / 2;
+  const note = `Ø ${a.mean.toFixed(2)} (1 = Kaufen, 5 = Verkaufen) von ${a.count} Analysten${up === null ? '' : `, Kursziel ${pct(up)}`}`;
+  return { score, note };
+}
+
+function growthFactor(f) {
+  if (!f) return null;
+  const parts = [];
+  const notes = [];
+  if (isNum(f.revenueGrowth)) {
+    parts.push(clamp(f.revenueGrowth / 0.2));
+    notes.push(`Umsatz ${pct(f.revenueGrowth)} ggü. Vorjahr`);
+  }
+  if (isNum(f.earningsGrowth)) {
+    parts.push(clamp(f.earningsGrowth / 0.3));
+    notes.push(`Gewinn ${pct(f.earningsGrowth)}`);
+  }
+  if (!parts.length) return null;
+  return { score: parts.reduce((a, b) => a + b, 0) / parts.length, note: notes.join(', ') };
+}
+
+function cashFactor(f) {
+  if (!f) return null;
+  const parts = [];
+  const notes = [];
+  if (isNum(f.fcf) && isNum(f.revenue) && f.revenue > 0) {
+    const m = f.fcf / f.revenue;
+    parts.push(clamp(m / 0.15));
+    notes.push(`Free-Cashflow-Marge ${pct(m)}`);
+  }
+  if (isNum(f.dte)) {
+    // Yahoo liefert Debt/Equity in Prozent (z. B. 150 = 1,5×)
+    parts.push(clamp((100 - f.dte) / 150));
+    notes.push(`Verschuldung ${(f.dte / 100).toFixed(2)}× Eigenkapital`);
+  } else if (isNum(f.cash) && isNum(f.debt)) {
+    parts.push(f.cash >= f.debt ? 0.5 : -0.3);
+    notes.push(f.cash >= f.debt ? 'Nettocash' : 'Nettoverschuldung');
+  }
+  if (!parts.length) return null;
+  return { score: parts.reduce((a, b) => a + b, 0) / parts.length, note: notes.join(', ') };
+}
+
+/**
+ * Käufe am offenen Markt sind ein starkes Signal; Verkäufe sind oft geplant
+ * (10b5-1, Steuern) und zählen schwächer.
+ */
+function insiderFactor(ins) {
+  if (!ins || !(ins.buys + ins.sells > 0)) return null;
+  const buyPart = ins.buys > 0 ? clamp(0.4 + ins.buys * 0.15 + (ins.buyValue || 0) / 2e6, 0, 1) : 0;
+  const sellPart = ins.sells > 0 ? clamp(0.1 + ins.sells * 0.03 + (ins.sellValue || 0) / 1e8, 0, 0.6) : 0;
+  const score = clamp(buyPart - sellPart);
+  const note = `${ins.buys} Käufe (${money(ins.buyValue || 0)}), ${ins.sells} Verkäufe (${money(ins.sellValue || 0)})`;
+  return { score, note };
+}
+
+function govFactor(g) {
+  if (!g || !isNum(g.total12m) || g.total12m < 10e6) return null;
+  if (!isNum(g.prior12m) || g.prior12m <= 0) return { score: 0.3, note: `${money(g.total12m, 'USD')} in 12 Monaten (neu)` };
+  const growth = g.total12m / g.prior12m - 1;
+  return { score: clamp(growth / 0.5), note: `${money(g.total12m, 'USD')} in 12 Mon., ${pct(growth, 0)} ggü. Vorjahr` };
+}
+
+function shortFactor(s) {
+  if (!s || !isNum(s.pctFloat)) return null;
+  return { score: clamp((0.04 - s.pctFloat) / 0.08), note: `${(s.pctFloat * 100).toFixed(1)} % des Streubesitzes leerverkauft` };
+}
+
+/**
+ * @param {object} fund  Datensatz aus dem Snapshot (siehe scripts/flows.js)
+ * @param {number} price aktueller Kurs (für das Kursziel-Potenzial)
+ */
+function scoreFundamentals(fund, price) {
+  if (!fund) return null;
+  const raw = {
+    analyst: analystFactor(fund.analyst, price),
+    growth: growthFactor(fund.fin),
+    cash: cashFactor(fund.fin),
+    insider: insiderFactor(fund.insider),
+    gov: govFactor(fund.gov),
+    short: shortFactor(fund.short),
+  };
+  const factors = [];
+  let ws = 0;
+  let acc = 0;
+  for (const key of Object.keys(WEIGHTS)) {
+    const f = raw[key];
+    if (!f || !isNum(f.score)) continue;
+    factors.push({ key, label: LABELS[key], weight: WEIGHTS[key], score: f.score, note: f.note });
+    ws += WEIGHTS[key];
+    acc += WEIGHTS[key] * f.score;
+  }
+  if (factors.length < 2) return null; // zu dünne Datenbasis
+  return { score: Math.round((acc / ws) * 100), factors, coverage: ws };
+}
+
+/**
+ * Gesamtvotum: 50 % Technik, 50 % Fundamental/Flüsse.
+ * @param {object} tech  Ergebnis von analyze()
+ * @param {object|null} fundScore Ergebnis von scoreFundamentals()
+ */
+function combine(tech, fundScore, prevSignal) {
+  if (!tech || !tech.ok || !fundScore) return tech;
+  const score = Math.round(0.5 * tech.score + 0.5 * fundScore.score);
+  return {
+    ...tech,
+    score,
+    signal: classify(score, prevSignal),
+    techScore: tech.score,
+    techSignal: tech.signal,
+    fundamental: fundScore,
+  };
+}
+
+module.exports = { scoreFundamentals, combine, WEIGHTS, money };
+
+};
 defs["live"] = function (module, exports, require) {
 'use strict';
 
@@ -2446,6 +2661,7 @@ const { EventEmitter } = require('events');
 const crypto = require('crypto');
 const { parseSymbol, newsSymbolFor } = require('../core/symbols');
 const { analyze, SIGNALS } = require('../core/recommend');
+const { scoreFundamentals, combine } = require('../core/fundamental');
 const live = require('../core/live');
 
 const DAY = 86400000;
@@ -2568,6 +2784,7 @@ class DataHub extends EventEmitter {
         analysis: null,
         error: null,
         dailyFetchedAt: 0,
+        fund: null,
         dailyPromise: null,
         quotePromise: null,
         analysisTimer: null,
@@ -2594,6 +2811,7 @@ class DataHub extends EventEmitter {
       provider: e.spec.provider,
       quote: e.quote,
       analysis: e.analysis,
+      fund: e.fund,
       error: e.error,
     };
   }
@@ -2637,9 +2855,17 @@ class DataHub extends EventEmitter {
     if (entry.dailyPromise) return entry.dailyPromise;
     entry.dailyPromise = (async () => {
       try {
-        const candles = await this.provider(entry).fetchDaily(entry.spec.symbol);
+        const provider = this.provider(entry);
+        const candles = await provider.fetchDaily(entry.spec.symbol);
         if (this.stopped) return;
         entry.daily = candles;
+        if (typeof provider.fetchFundamentals === 'function') {
+          try {
+            entry.fund = (await provider.fetchFundamentals(entry.spec.symbol)) || null;
+          } catch {
+            entry.fund = null; // Fundamentaldaten sind optional
+          }
+        }
         entry.dailyFetchedAt = this.now();
         if (entry.quote) {
           live.patchLastCandle(entry.daily, entry.quote.price, entry.quote.time, {
@@ -2709,10 +2935,12 @@ class DataHub extends EventEmitter {
   runAnalysis(entry) {
     if (!entry.daily) return;
     const prev = entry.analysis && entry.analysis.ok ? entry.analysis.signal : undefined;
-    const result = analyze(entry.daily, {
+    const tech = analyze(entry.daily, {
       periodsPerYear: this.provider(entry).periodsPerYear,
       prevSignal: prev,
     });
+    const fundScore = entry.fund && tech.ok ? scoreFundamentals(entry.fund, tech.price) : null;
+    const result = combine(tech, fundScore, prev);
     entry.analysis = result;
     entry.lastAnalysisAt = this.now();
     this.emit('analysis', { id: entry.spec.id, analysis: result });
@@ -3637,6 +3865,12 @@ async function fetchNews(symbol) {
   return (e.news || []).filter((n) => n && typeof n.link === 'string' && /^https?:\/\//.test(n.link));
 }
 
+async function fetchFundamentals(symbol) {
+  const d = await load();
+  const e = d.symbols[symbol];
+  return (e && e.fund) || null;
+}
+
 /** Infos für die Oberfläche: Stand, Gruppen, verfügbare Symbole. */
 async function info() {
   const d = await load();
@@ -3664,6 +3898,7 @@ module.exports = {
   fetchDaily,
   fetchCandles,
   fetchNews,
+  fetchFundamentals,
 };
 
 };
@@ -4335,7 +4570,7 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
   const { el } = window.MT.fmt;
 
   window.MT.providerLabels = { yahoo: 'Börse' };
-  window.MT.features = { news: true };
+  window.MT.features = { news: true, flows: true };
 
   const PREF_KEY = 'meridian-web-key';
   const MODE_KEY = 'meridian-web-mode';
@@ -4409,6 +4644,9 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
     },
     fetchNews(s) {
       return snapshot.fetchNews(s);
+    },
+    fetchFundamentals(s) {
+      return snapshot.has(s) ? snapshot.fetchFundamentals(s) : null;
     },
   };
 
@@ -4721,6 +4959,15 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
   const PROVIDER_LABEL = { yahoo: 'Yahoo', binance: 'Binance', demo: 'Demo', ...(window.MT.providerLabels || {}) };
 
   const NEWS_ENABLED = !(window.MT.features && window.MT.features.news === false);
+  const FLOWS_ENABLED = Boolean(window.MT.features && window.MT.features.flows);
+  if (FLOWS_ENABLED) {
+    const tabs = document.getElementById('tabs');
+    const b = document.createElement('button');
+    b.className = 'tab';
+    b.dataset.tab = 'flows';
+    b.textContent = 'FLÜSSE';
+    tabs.insertBefore(b, tabs.firstChild);
+  }
   if (!NEWS_ENABLED) {
     const b = document.querySelector('.tab[data-tab="news"]');
     if (b) b.remove();
@@ -5005,6 +5252,7 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
       renderQuoteHead();
       renderRec();
       updateRow(id, false);
+      if (state.tab === 'flows') renderTab();
     } catch (err) {
       if (token !== selectToken) return;
       chart.setData(null);
@@ -5024,7 +5272,7 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
     renderRec();
     loadChart(id);
     if (state.tab === 'news') loadNews(id);
-    if (state.tab === 'alerts') renderTab();
+    if (state.tab === 'alerts' || state.tab === 'flows') renderTab();
   }
 
   // ================================================================ Empfehlung
@@ -5048,7 +5296,7 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
       return;
     }
     const markerPos = ((a.score + 100) / 200) * 100;
-    const factorRows = a.factors.map((f) => {
+    const factorRows = (list) => list.map((f) => {
       const w = Math.abs(f.score) * 50;
       const fill = el('div', {
         class: 'bar-fill',
@@ -5095,8 +5343,19 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
             el('span', { text: 'STARK KAUFEN' }),
           ),
         ),
-        el('div', { class: 'section-title', text: 'FAKTOREN' }),
-        el('table', { class: 'factors' }, el('tbody', null, factorRows)),
+        a.fundamental
+          ? el(
+              'div',
+              { class: 'rec-split' },
+              el('span', null, 'Technik ', el('b', { class: changeClass(a.techScore), text: fmt.signed(a.techScore, 0) })),
+              el('span', null, 'Fundamental & Flüsse ', el('b', { class: changeClass(a.fundamental.score), text: fmt.signed(a.fundamental.score, 0) })),
+              el('span', { class: 'muted', text: 'je 50 %' }),
+            )
+          : null,
+        el('div', { class: 'section-title', text: a.fundamental ? 'TECHNIK' : 'FAKTOREN' }),
+        el('table', { class: 'factors' }, el('tbody', null, factorRows(a.factors))),
+        a.fundamental ? el('div', { class: 'section-title', text: 'FUNDAMENTAL & FLÜSSE' }) : null,
+        a.fundamental ? el('table', { class: 'factors' }, el('tbody', null, factorRows(a.fundamental.factors))) : null,
         el('div', { class: 'section-title', text: `MARKEN (${biasLabel}, ATR-basiert)` }),
         el(
           'div',
@@ -5113,8 +5372,8 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
         el(
           'div',
           { class: 'disclaimer' },
-          `Basis: Tageskerzen, live aktualisiert · Stand ${fmt.time(Date.now(), 'timeSec')}. `,
-          'Regelbasierte technische Analyse – keine Anlageberatung.',
+          `Basis: Tageskerzen${a.fundamental ? ', Finanzkennzahlen, Insider-, Auftrags- und Leerverkaufsdaten' : ''} · Stand ${fmt.time(Date.now(), 'timeSec')}. `,
+          'Regelbasierte Analyse – keine Anlageberatung.',
         ),
       ),
     );
@@ -5140,6 +5399,7 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
     const body = $('tab-body');
     if (state.tab === 'news') body.replaceChildren(...renderNews());
     else if (state.tab === 'alerts') body.replaceChildren(...renderAlerts());
+    else if (state.tab === 'flows') body.replaceChildren(...renderFlows());
     else body.replaceChildren(...renderSignalLog());
   }
 
@@ -5223,6 +5483,221 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
     return out;
   }
 
+  // ================================================================ Flüsse (Fundamental, Insider, Aufträge, Deals)
+
+  function kv(label, value, cls = '') {
+    return el('div', { class: 'level' }, el('span', { text: label }), el('span', { class: `num ${cls}`, text: value }));
+  }
+  const isFin = (x) => typeof x === 'number' && Number.isFinite(x);
+  const de = (x, d) => x.toFixed(d).replace('.', ',');
+  const pctTxt = (x, d = 1) => (isFin(x) ? `${x >= 0 ? '+' : '−'}${de(Math.abs(x * 100), d)} %` : '–');
+  const plainPct = (x, d = 1) => (isFin(x) ? `${de(x * 100, d)} %` : '–');
+  const ratio = (x) => (isFin(x) ? de(x, 1) : '–');
+  const tone = (x) => (isFin(x) && x > 0 ? 'up' : isFin(x) && x < 0 ? 'down' : '');
+  function moneyTxt(v, ccy) {
+    if (!isFin(v)) return '–';
+    const s = v === 0 ? '0' : fmt.volume(Math.abs(v));
+    return `${v < 0 ? '−' : ''}${s}${ccy ? ` ${ccy}` : ''}`;
+  }
+  function linkRow(main, meta, url) {
+    return el(
+      'div',
+      { class: `list-item${url ? ' news-item' : ''}`, onclick: url ? () => api.openExternal(url) : undefined, title: url || undefined },
+      el('div', { class: 'news-title', text: main }),
+      meta ? el('div', { class: 'news-meta', text: meta }) : null,
+    );
+  }
+
+  function renderFlows() {
+    const e = entry(state.activeId);
+    const f = e && e.fund;
+    if (!f) {
+      return [
+        el('div', {
+          class: 'empty',
+          text: e
+            ? 'Für diesen Wert gibt es keine Fundamental- und Flussdaten (Index, Devise, Rohstoff, Krypto oder nicht im Datensatz).'
+            : '–',
+        }),
+      ];
+    }
+    const out = [];
+    const sec = (title) => out.push(el('div', { class: 'list-item section-title', text: title }));
+    const price = e.quote && e.quote.price;
+    const ccy = (f.fin && f.fin.currency) || (e.quote && e.quote.currency) || '';
+
+    if (f.profile) {
+      const p = f.profile;
+      sec('PROFIL');
+      out.push(
+        el(
+          'div',
+          { class: 'list-item' },
+          el('div', { class: 'news-title', text: [p.sector, p.industry].filter(Boolean).join(' · ') }),
+          el('div', {
+            class: 'news-meta',
+            text: [p.country, isFin(p.employees) ? `${p.employees.toLocaleString('de-DE')} Mitarbeiter` : null]
+              .filter(Boolean)
+              .join(' · '),
+          }),
+          p.summary ? el('div', { class: 'f-note flow-summary', text: p.summary }) : null,
+        ),
+      );
+    }
+
+    if (f.analyst) {
+      const a = f.analyst;
+      const up = isFin(a.target) && price ? a.target / price - 1 : null;
+      sec('ANALYSTEN');
+      out.push(
+        el(
+          'div',
+          { class: 'list-item levels' },
+          kv('Konsens (1 Kauf … 5 Verk.)', isFin(a.mean) ? `${de(a.mean, 2)} · ${a.count} Analysten` : '–'),
+          kv('Kursziel Ø', isFin(a.target) ? `${fmt.price(a.target)} (${pctTxt(up)})` : '–', tone(up)),
+          kv('Kursziel Tief', fmt.price(a.targetLow)),
+          kv('Kursziel Hoch', fmt.price(a.targetHigh)),
+        ),
+      );
+      const v = a.votes;
+      const total = v ? v.strongBuy + v.buy + v.hold + v.sell + v.strongSell : 0;
+      if (total) {
+        const seg = (n, cls, label) =>
+          n ? el('div', { class: `vote ${cls}`, style: `flex:${n}`, title: `${label}: ${n}`, text: String(n) }) : null;
+        out.push(
+          el(
+            'div',
+            { class: 'list-item' },
+            el(
+              'div',
+              { class: 'votes' },
+              seg(v.strongBuy, 'v-sb', 'Stark kaufen'),
+              seg(v.buy, 'v-b', 'Kaufen'),
+              seg(v.hold, 'v-h', 'Halten'),
+              seg(v.sell, 'v-s', 'Verkaufen'),
+              seg(v.strongSell, 'v-ss', 'Stark verkaufen'),
+            ),
+            el('div', { class: 'news-meta', text: 'Stark kaufen · Kaufen · Halten · Verkaufen · Stark verkaufen (aktueller Monat)' }),
+          ),
+        );
+      }
+    }
+
+    if (f.fin || f.val) {
+      const fi = f.fin || {};
+      const va = f.val || {};
+      sec(`FINANZEN & BEWERTUNG${ccy ? ` · ${ccy}` : ''}`);
+      out.push(
+        el(
+          'div',
+          { class: 'list-item levels' },
+          kv('Umsatz (12 Mon.)', moneyTxt(fi.revenue)),
+          kv('Umsatzwachstum', pctTxt(fi.revenueGrowth), tone(fi.revenueGrowth)),
+          kv('Gewinnwachstum', pctTxt(fi.earningsGrowth), tone(fi.earningsGrowth)),
+          kv('Bruttomarge', plainPct(fi.grossMargin)),
+          kv('Operative Marge', plainPct(fi.opMargin)),
+          kv('Nettomarge', plainPct(fi.profitMargin)),
+          kv('Operativer Cashflow', moneyTxt(fi.ocf), tone(fi.ocf)),
+          kv('Free Cashflow', moneyTxt(fi.fcf), tone(fi.fcf)),
+          kv('Liquide Mittel', moneyTxt(fi.cash)),
+          kv('Schulden', moneyTxt(fi.debt)),
+          kv('Schulden / Eigenkapital', isFin(fi.dte) ? `${ratio(fi.dte / 100)}×` : '–'),
+          kv('Eigenkapitalrendite', plainPct(fi.roe)),
+          kv('Marktkapitalisierung', moneyTxt(va.marketCap)),
+          kv('KGV erwartet', ratio(va.forwardPE)),
+          kv('KGV aktuell', ratio(va.trailingPE)),
+          kv('Dividendenrendite', plainPct(va.dividendYield, 2)),
+        ),
+      );
+      if (isFin(f.earningsDate)) out.push(linkRow(`Nächste Quartalszahlen: ${fmt.time(f.earningsDate, 'date')}`, null, null));
+    }
+
+    if (f.short || f.holders) {
+      sec('LEERVERKÄUFE & EIGENTÜMER');
+      const s = f.short || {};
+      const h = f.holders || {};
+      out.push(
+        el(
+          'div',
+          { class: 'list-item levels' },
+          kv('Leerverkauft (Streubesitz)', plainPct(s.pctFloat), isFin(s.pctFloat) && s.pctFloat > 0.1 ? 'down' : ''),
+          kv('Tage zum Eindecken', ratio(s.ratio)),
+          kv('Institutionelle Anleger', plainPct(h.institutions)),
+          kv('Insider-Anteil', plainPct(h.insiders, 2)),
+        ),
+      );
+    }
+
+    if (f.insider) {
+      const ins = f.insider;
+      sec(`INSIDER-GESCHÄFTE · 6 MONATE · ${ins.source}`);
+      out.push(
+        el(
+          'div',
+          { class: 'list-item levels' },
+          kv('Käufe am Markt', `${ins.buys} · ${moneyTxt(ins.buyValue)}`, ins.buys ? 'up' : ''),
+          kv('Verkäufe am Markt', `${ins.sells} · ${moneyTxt(ins.sellValue)}`, ins.sells ? 'down' : ''),
+        ),
+      );
+      for (const t of ins.tx.slice(0, 12)) {
+        out.push(
+          linkRow(
+            `${t.code === 'P' ? 'KAUF' : 'VERKAUF'} · ${t.name}${t.role ? ` (${t.role})` : ''}`,
+            [
+              fmt.time(t.date, 'date'),
+              isFin(t.shares) ? `${t.shares.toLocaleString('de-DE')} Stück` : null,
+              isFin(t.price) ? `à ${fmt.price(t.price)}` : null,
+              isFin(t.value) ? moneyTxt(t.value) : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            null,
+          ),
+        );
+      }
+      if (!ins.tx.length) out.push(el('div', { class: 'empty', text: 'Keine Käufe oder Verkäufe am offenen Markt gemeldet.' }));
+    }
+
+    if (f.gov) {
+      const g = f.gov;
+      const growth = g.prior12m > 0 ? g.total12m / g.prior12m - 1 : null;
+      sec('STAATSAUFTRÄGE USA · USAspending.gov');
+      out.push(
+        el(
+          'div',
+          { class: 'list-item levels' },
+          kv('Letzte 12 Monate', moneyTxt(g.total12m, 'USD')),
+          kv('12 Monate davor', moneyTxt(g.prior12m, 'USD')),
+          kv('Veränderung', pctTxt(growth, 0), tone(growth)),
+          kv('Empfänger-Suche', g.terms.join(', ')),
+        ),
+      );
+      for (const aw of g.top) {
+        out.push(
+          linkRow(
+            `${moneyTxt(aw.amount, 'USD')} · ${aw.agency}`,
+            [aw.date ? fmt.time(aw.date, 'date') : null, aw.recipient, aw.desc].filter(Boolean).join(' · '),
+            aw.url,
+          ),
+        );
+      }
+      if (!g.top.length) out.push(el('div', { class: 'empty', text: 'Keine Aufträge in den letzten 12 Monaten gefunden.' }));
+    }
+
+    if (Array.isArray(f.deals) && f.deals.length) {
+      sec('VERTRÄGE, DEALS & ÜBERNAHMEN · SEC 8-K · 12 MONATE');
+      for (const d of f.deals) out.push(linkRow(d.label, `${fmt.time(d.date, 'date')} · Meldung öffnen`, d.url));
+    }
+
+    out.push(
+      el('div', {
+        class: 'list-item disclaimer',
+        text: `Quellen: ${f.sources.join(', ')} · Stand ${fmt.time(f.asOf, 'dateTime')}. Öffentliche Pflichtmeldungen und Marktdaten – keine Anlageberatung.`,
+      }),
+    );
+    return out;
+  }
+
   function renderSignalLog() {
     if (!state.signalLog.length) {
       return [el('div', { class: 'empty', text: 'Noch keine Signalwechsel. Hier erscheinen Änderungen der Empfehlungen in Echtzeit.' })];
@@ -5292,6 +5767,7 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
     if (cmd === 'NEWS' || cmd === 'N') return setTab('news');
     if (cmd === 'ALERTS') return setTab('alerts');
     if (cmd === 'SIG' || cmd === 'SIGNALS' || cmd === 'LOG') return setTab('signals');
+    if ((cmd === 'FLOW' || cmd === 'FLOWS' || cmd === 'FLÜSSE' || cmd === 'FA') && FLOWS_ENABLED) return setTab('flows');
 
     if (cmd === 'ADD' || cmd === 'A') {
       const target = arg || state.activeId;
@@ -5440,7 +5916,10 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
     if (!state.entries.has(snap.id)) return;
     upsertEntry(snap);
     updateRow(snap.id, false);
-    if (snap.id === state.activeId) renderQuoteHead();
+    if (snap.id === state.activeId) {
+      renderQuoteHead();
+      if (state.tab === 'flows') renderTab();
+    }
   });
 
   api.on('chart', (payload) => {

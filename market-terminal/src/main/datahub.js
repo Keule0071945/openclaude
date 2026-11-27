@@ -4,6 +4,7 @@ const { EventEmitter } = require('events');
 const crypto = require('crypto');
 const { parseSymbol, newsSymbolFor } = require('../core/symbols');
 const { analyze, SIGNALS } = require('../core/recommend');
+const { scoreFundamentals, combine } = require('../core/fundamental');
 const live = require('../core/live');
 
 const DAY = 86400000;
@@ -126,6 +127,7 @@ class DataHub extends EventEmitter {
         analysis: null,
         error: null,
         dailyFetchedAt: 0,
+        fund: null,
         dailyPromise: null,
         quotePromise: null,
         analysisTimer: null,
@@ -152,6 +154,7 @@ class DataHub extends EventEmitter {
       provider: e.spec.provider,
       quote: e.quote,
       analysis: e.analysis,
+      fund: e.fund,
       error: e.error,
     };
   }
@@ -195,9 +198,17 @@ class DataHub extends EventEmitter {
     if (entry.dailyPromise) return entry.dailyPromise;
     entry.dailyPromise = (async () => {
       try {
-        const candles = await this.provider(entry).fetchDaily(entry.spec.symbol);
+        const provider = this.provider(entry);
+        const candles = await provider.fetchDaily(entry.spec.symbol);
         if (this.stopped) return;
         entry.daily = candles;
+        if (typeof provider.fetchFundamentals === 'function') {
+          try {
+            entry.fund = (await provider.fetchFundamentals(entry.spec.symbol)) || null;
+          } catch {
+            entry.fund = null; // Fundamentaldaten sind optional
+          }
+        }
         entry.dailyFetchedAt = this.now();
         if (entry.quote) {
           live.patchLastCandle(entry.daily, entry.quote.price, entry.quote.time, {
@@ -267,10 +278,12 @@ class DataHub extends EventEmitter {
   runAnalysis(entry) {
     if (!entry.daily) return;
     const prev = entry.analysis && entry.analysis.ok ? entry.analysis.signal : undefined;
-    const result = analyze(entry.daily, {
+    const tech = analyze(entry.daily, {
       periodsPerYear: this.provider(entry).periodsPerYear,
       prevSignal: prev,
     });
+    const fundScore = entry.fund && tech.ok ? scoreFundamentals(entry.fund, tech.price) : null;
+    const result = combine(tech, fundScore, prev);
     entry.analysis = result;
     entry.lastAnalysisAt = this.now();
     this.emit('analysis', { id: entry.spec.id, analysis: result });

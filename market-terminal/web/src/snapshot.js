@@ -91,6 +91,12 @@ async function fetchNews(symbol) {
   return (e.news || []).filter((n) => n && typeof n.link === 'string' && /^https?:\/\//.test(n.link));
 }
 
+async function fetchFundamentals(symbol) {
+  const d = await load();
+  const e = d.symbols[symbol];
+  return (e && e.fund) || null;
+}
+
 /** Infos für die Oberfläche: Stand, Gruppen, verfügbare Symbole. */
 async function info() {
   const d = await load();
@@ -118,4 +124,5 @@ module.exports = {
   fetchDaily,
   fetchCandles,
   fetchNews,
+  fetchFundamentals,
 };

@@ -10,6 +10,15 @@
   const PROVIDER_LABEL = { yahoo: 'Yahoo', binance: 'Binance', demo: 'Demo', ...(window.MT.providerLabels || {}) };
 
   const NEWS_ENABLED = !(window.MT.features && window.MT.features.news === false);
+  const FLOWS_ENABLED = Boolean(window.MT.features && window.MT.features.flows);
+  if (FLOWS_ENABLED) {
+    const tabs = document.getElementById('tabs');
+    const b = document.createElement('button');
+    b.className = 'tab';
+    b.dataset.tab = 'flows';
+    b.textContent = 'FLÜSSE';
+    tabs.insertBefore(b, tabs.firstChild);
+  }
   if (!NEWS_ENABLED) {
     const b = document.querySelector('.tab[data-tab="news"]');
     if (b) b.remove();
@@ -294,6 +303,7 @@
       renderQuoteHead();
       renderRec();
       updateRow(id, false);
+      if (state.tab === 'flows') renderTab();
     } catch (err) {
       if (token !== selectToken) return;
       chart.setData(null);
@@ -313,7 +323,7 @@
     renderRec();
     loadChart(id);
     if (state.tab === 'news') loadNews(id);
-    if (state.tab === 'alerts') renderTab();
+    if (state.tab === 'alerts' || state.tab === 'flows') renderTab();
   }
 
   // ================================================================ Empfehlung
@@ -337,7 +347,7 @@
       return;
     }
     const markerPos = ((a.score + 100) / 200) * 100;
-    const factorRows = a.factors.map((f) => {
+    const factorRows = (list) => list.map((f) => {
       const w = Math.abs(f.score) * 50;
       const fill = el('div', {
         class: 'bar-fill',
@@ -384,8 +394,19 @@
             el('span', { text: 'STARK KAUFEN' }),
           ),
         ),
-        el('div', { class: 'section-title', text: 'FAKTOREN' }),
-        el('table', { class: 'factors' }, el('tbody', null, factorRows)),
+        a.fundamental
+          ? el(
+              'div',
+              { class: 'rec-split' },
+              el('span', null, 'Technik ', el('b', { class: changeClass(a.techScore), text: fmt.signed(a.techScore, 0) })),
+              el('span', null, 'Fundamental & Flüsse ', el('b', { class: changeClass(a.fundamental.score), text: fmt.signed(a.fundamental.score, 0) })),
+              el('span', { class: 'muted', text: 'je 50 %' }),
+            )
+          : null,
+        el('div', { class: 'section-title', text: a.fundamental ? 'TECHNIK' : 'FAKTOREN' }),
+        el('table', { class: 'factors' }, el('tbody', null, factorRows(a.factors))),
+        a.fundamental ? el('div', { class: 'section-title', text: 'FUNDAMENTAL & FLÜSSE' }) : null,
+        a.fundamental ? el('table', { class: 'factors' }, el('tbody', null, factorRows(a.fundamental.factors))) : null,
         el('div', { class: 'section-title', text: `MARKEN (${biasLabel}, ATR-basiert)` }),
         el(
           'div',
@@ -402,8 +423,8 @@
         el(
           'div',
           { class: 'disclaimer' },
-          `Basis: Tageskerzen, live aktualisiert · Stand ${fmt.time(Date.now(), 'timeSec')}. `,
-          'Regelbasierte technische Analyse – keine Anlageberatung.',
+          `Basis: Tageskerzen${a.fundamental ? ', Finanzkennzahlen, Insider-, Auftrags- und Leerverkaufsdaten' : ''} · Stand ${fmt.time(Date.now(), 'timeSec')}. `,
+          'Regelbasierte Analyse – keine Anlageberatung.',
         ),
       ),
     );
@@ -429,6 +450,7 @@
     const body = $('tab-body');
     if (state.tab === 'news') body.replaceChildren(...renderNews());
     else if (state.tab === 'alerts') body.replaceChildren(...renderAlerts());
+    else if (state.tab === 'flows') body.replaceChildren(...renderFlows());
     else body.replaceChildren(...renderSignalLog());
   }
 
@@ -512,6 +534,221 @@
     return out;
   }
 
+  // ================================================================ Flüsse (Fundamental, Insider, Aufträge, Deals)
+
+  function kv(label, value, cls = '') {
+    return el('div', { class: 'level' }, el('span', { text: label }), el('span', { class: `num ${cls}`, text: value }));
+  }
+  const isFin = (x) => typeof x === 'number' && Number.isFinite(x);
+  const de = (x, d) => x.toFixed(d).replace('.', ',');
+  const pctTxt = (x, d = 1) => (isFin(x) ? `${x >= 0 ? '+' : '−'}${de(Math.abs(x * 100), d)} %` : '–');
+  const plainPct = (x, d = 1) => (isFin(x) ? `${de(x * 100, d)} %` : '–');
+  const ratio = (x) => (isFin(x) ? de(x, 1) : '–');
+  const tone = (x) => (isFin(x) && x > 0 ? 'up' : isFin(x) && x < 0 ? 'down' : '');
+  function moneyTxt(v, ccy) {
+    if (!isFin(v)) return '–';
+    const s = v === 0 ? '0' : fmt.volume(Math.abs(v));
+    return `${v < 0 ? '−' : ''}${s}${ccy ? ` ${ccy}` : ''}`;
+  }
+  function linkRow(main, meta, url) {
+    return el(
+      'div',
+      { class: `list-item${url ? ' news-item' : ''}`, onclick: url ? () => api.openExternal(url) : undefined, title: url || undefined },
+      el('div', { class: 'news-title', text: main }),
+      meta ? el('div', { class: 'news-meta', text: meta }) : null,
+    );
+  }
+
+  function renderFlows() {
+    const e = entry(state.activeId);
+    const f = e && e.fund;
+    if (!f) {
+      return [
+        el('div', {
+          class: 'empty',
+          text: e
+            ? 'Für diesen Wert gibt es keine Fundamental- und Flussdaten (Index, Devise, Rohstoff, Krypto oder nicht im Datensatz).'
+            : '–',
+        }),
+      ];
+    }
+    const out = [];
+    const sec = (title) => out.push(el('div', { class: 'list-item section-title', text: title }));
+    const price = e.quote && e.quote.price;
+    const ccy = (f.fin && f.fin.currency) || (e.quote && e.quote.currency) || '';
+
+    if (f.profile) {
+      const p = f.profile;
+      sec('PROFIL');
+      out.push(
+        el(
+          'div',
+          { class: 'list-item' },
+          el('div', { class: 'news-title', text: [p.sector, p.industry].filter(Boolean).join(' · ') }),
+          el('div', {
+            class: 'news-meta',
+            text: [p.country, isFin(p.employees) ? `${p.employees.toLocaleString('de-DE')} Mitarbeiter` : null]
+              .filter(Boolean)
+              .join(' · '),
+          }),
+          p.summary ? el('div', { class: 'f-note flow-summary', text: p.summary }) : null,
+        ),
+      );
+    }
+
+    if (f.analyst) {
+      const a = f.analyst;
+      const up = isFin(a.target) && price ? a.target / price - 1 : null;
+      sec('ANALYSTEN');
+      out.push(
+        el(
+          'div',
+          { class: 'list-item levels' },
+          kv('Konsens (1 Kauf … 5 Verk.)', isFin(a.mean) ? `${de(a.mean, 2)} · ${a.count} Analysten` : '–'),
+          kv('Kursziel Ø', isFin(a.target) ? `${fmt.price(a.target)} (${pctTxt(up)})` : '–', tone(up)),
+          kv('Kursziel Tief', fmt.price(a.targetLow)),
+          kv('Kursziel Hoch', fmt.price(a.targetHigh)),
+        ),
+      );
+      const v = a.votes;
+      const total = v ? v.strongBuy + v.buy + v.hold + v.sell + v.strongSell : 0;
+      if (total) {
+        const seg = (n, cls, label) =>
+          n ? el('div', { class: `vote ${cls}`, style: `flex:${n}`, title: `${label}: ${n}`, text: String(n) }) : null;
+        out.push(
+          el(
+            'div',
+            { class: 'list-item' },
+            el(
+              'div',
+              { class: 'votes' },
+              seg(v.strongBuy, 'v-sb', 'Stark kaufen'),
+              seg(v.buy, 'v-b', 'Kaufen'),
+              seg(v.hold, 'v-h', 'Halten'),
+              seg(v.sell, 'v-s', 'Verkaufen'),
+              seg(v.strongSell, 'v-ss', 'Stark verkaufen'),
+            ),
+            el('div', { class: 'news-meta', text: 'Stark kaufen · Kaufen · Halten · Verkaufen · Stark verkaufen (aktueller Monat)' }),
+          ),
+        );
+      }
+    }
+
+    if (f.fin || f.val) {
+      const fi = f.fin || {};
+      const va = f.val || {};
+      sec(`FINANZEN & BEWERTUNG${ccy ? ` · ${ccy}` : ''}`);
+      out.push(
+        el(
+          'div',
+          { class: 'list-item levels' },
+          kv('Umsatz (12 Mon.)', moneyTxt(fi.revenue)),
+          kv('Umsatzwachstum', pctTxt(fi.revenueGrowth), tone(fi.revenueGrowth)),
+          kv('Gewinnwachstum', pctTxt(fi.earningsGrowth), tone(fi.earningsGrowth)),
+          kv('Bruttomarge', plainPct(fi.grossMargin)),
+          kv('Operative Marge', plainPct(fi.opMargin)),
+          kv('Nettomarge', plainPct(fi.profitMargin)),
+          kv('Operativer Cashflow', moneyTxt(fi.ocf), tone(fi.ocf)),
+          kv('Free Cashflow', moneyTxt(fi.fcf), tone(fi.fcf)),
+          kv('Liquide Mittel', moneyTxt(fi.cash)),
+          kv('Schulden', moneyTxt(fi.debt)),
+          kv('Schulden / Eigenkapital', isFin(fi.dte) ? `${ratio(fi.dte / 100)}×` : '–'),
+          kv('Eigenkapitalrendite', plainPct(fi.roe)),
+          kv('Marktkapitalisierung', moneyTxt(va.marketCap)),
+          kv('KGV erwartet', ratio(va.forwardPE)),
+          kv('KGV aktuell', ratio(va.trailingPE)),
+          kv('Dividendenrendite', plainPct(va.dividendYield, 2)),
+        ),
+      );
+      if (isFin(f.earningsDate)) out.push(linkRow(`Nächste Quartalszahlen: ${fmt.time(f.earningsDate, 'date')}`, null, null));
+    }
+
+    if (f.short || f.holders) {
+      sec('LEERVERKÄUFE & EIGENTÜMER');
+      const s = f.short || {};
+      const h = f.holders || {};
+      out.push(
+        el(
+          'div',
+          { class: 'list-item levels' },
+          kv('Leerverkauft (Streubesitz)', plainPct(s.pctFloat), isFin(s.pctFloat) && s.pctFloat > 0.1 ? 'down' : ''),
+          kv('Tage zum Eindecken', ratio(s.ratio)),
+          kv('Institutionelle Anleger', plainPct(h.institutions)),
+          kv('Insider-Anteil', plainPct(h.insiders, 2)),
+        ),
+      );
+    }
+
+    if (f.insider) {
+      const ins = f.insider;
+      sec(`INSIDER-GESCHÄFTE · 6 MONATE · ${ins.source}`);
+      out.push(
+        el(
+          'div',
+          { class: 'list-item levels' },
+          kv('Käufe am Markt', `${ins.buys} · ${moneyTxt(ins.buyValue)}`, ins.buys ? 'up' : ''),
+          kv('Verkäufe am Markt', `${ins.sells} · ${moneyTxt(ins.sellValue)}`, ins.sells ? 'down' : ''),
+        ),
+      );
+      for (const t of ins.tx.slice(0, 12)) {
+        out.push(
+          linkRow(
+            `${t.code === 'P' ? 'KAUF' : 'VERKAUF'} · ${t.name}${t.role ? ` (${t.role})` : ''}`,
+            [
+              fmt.time(t.date, 'date'),
+              isFin(t.shares) ? `${t.shares.toLocaleString('de-DE')} Stück` : null,
+              isFin(t.price) ? `à ${fmt.price(t.price)}` : null,
+              isFin(t.value) ? moneyTxt(t.value) : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            null,
+          ),
+        );
+      }
+      if (!ins.tx.length) out.push(el('div', { class: 'empty', text: 'Keine Käufe oder Verkäufe am offenen Markt gemeldet.' }));
+    }
+
+    if (f.gov) {
+      const g = f.gov;
+      const growth = g.prior12m > 0 ? g.total12m / g.prior12m - 1 : null;
+      sec('STAATSAUFTRÄGE USA · USAspending.gov');
+      out.push(
+        el(
+          'div',
+          { class: 'list-item levels' },
+          kv('Letzte 12 Monate', moneyTxt(g.total12m, 'USD')),
+          kv('12 Monate davor', moneyTxt(g.prior12m, 'USD')),
+          kv('Veränderung', pctTxt(growth, 0), tone(growth)),
+          kv('Empfänger-Suche', g.terms.join(', ')),
+        ),
+      );
+      for (const aw of g.top) {
+        out.push(
+          linkRow(
+            `${moneyTxt(aw.amount, 'USD')} · ${aw.agency}`,
+            [aw.date ? fmt.time(aw.date, 'date') : null, aw.recipient, aw.desc].filter(Boolean).join(' · '),
+            aw.url,
+          ),
+        );
+      }
+      if (!g.top.length) out.push(el('div', { class: 'empty', text: 'Keine Aufträge in den letzten 12 Monaten gefunden.' }));
+    }
+
+    if (Array.isArray(f.deals) && f.deals.length) {
+      sec('VERTRÄGE, DEALS & ÜBERNAHMEN · SEC 8-K · 12 MONATE');
+      for (const d of f.deals) out.push(linkRow(d.label, `${fmt.time(d.date, 'date')} · Meldung öffnen`, d.url));
+    }
+
+    out.push(
+      el('div', {
+        class: 'list-item disclaimer',
+        text: `Quellen: ${f.sources.join(', ')} · Stand ${fmt.time(f.asOf, 'dateTime')}. Öffentliche Pflichtmeldungen und Marktdaten – keine Anlageberatung.`,
+      }),
+    );
+    return out;
+  }
+
   function renderSignalLog() {
     if (!state.signalLog.length) {
       return [el('div', { class: 'empty', text: 'Noch keine Signalwechsel. Hier erscheinen Änderungen der Empfehlungen in Echtzeit.' })];
@@ -581,6 +818,7 @@
     if (cmd === 'NEWS' || cmd === 'N') return setTab('news');
     if (cmd === 'ALERTS') return setTab('alerts');
     if (cmd === 'SIG' || cmd === 'SIGNALS' || cmd === 'LOG') return setTab('signals');
+    if ((cmd === 'FLOW' || cmd === 'FLOWS' || cmd === 'FLÜSSE' || cmd === 'FA') && FLOWS_ENABLED) return setTab('flows');
 
     if (cmd === 'ADD' || cmd === 'A') {
       const target = arg || state.activeId;
@@ -729,7 +967,10 @@
     if (!state.entries.has(snap.id)) return;
     upsertEntry(snap);
     updateRow(snap.id, false);
-    if (snap.id === state.activeId) renderQuoteHead();
+    if (snap.id === state.activeId) {
+      renderQuoteHead();
+      if (state.tab === 'flows') renderTab();
+    }
   });
 
   api.on('chart', (payload) => {

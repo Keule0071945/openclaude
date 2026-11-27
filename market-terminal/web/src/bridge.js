@@ -22,7 +22,7 @@
   const { el } = window.MT.fmt;
 
   window.MT.providerLabels = { yahoo: 'Börse' };
-  window.MT.features = { news: true };
+  window.MT.features = { news: true, flows: true };
 
   const PREF_KEY = 'meridian-web-key';
   const MODE_KEY = 'meridian-web-mode';
@@ -96,6 +96,9 @@
     },
     fetchNews(s) {
       return snapshot.fetchNews(s);
+    },
+    fetchFundamentals(s) {
+      return snapshot.has(s) ? snapshot.fetchFundamentals(s) : null;
     },
   };
 
