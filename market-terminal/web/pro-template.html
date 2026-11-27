@@ -1,0 +1,33 @@
+<header class="top">
+  <div class="brand">◆ MERIDIAN<small>TERMINAL</small></div>
+  <div class="cmdwrap">
+    <form class="cmd" id="cmd-form" autocomplete="off">
+      <span class="cmd-sec" id="cmd-sec">KEIN WERT</span>
+      <input
+        id="cmd"
+        aria-label="Befehlszeile"
+        spellcheck="false"
+        autocapitalize="characters"
+        autocorrect="off"
+        enterkeyhint="go"
+        placeholder="Wert und Funktion – z. B. SAP FA · DAX GP 1J · HMAP · EQS · HELP"
+      />
+      <button class="go" type="submit">GO</button>
+    </form>
+    <div class="suggest" id="suggest" hidden></div>
+  </div>
+  <button class="iconbtn" id="lay-1" type="button" title="1 Fenster" aria-label="Ein Fenster">▢</button>
+  <button class="iconbtn" id="lay-2" type="button" title="2 Fenster" aria-label="Zwei Fenster">◫</button>
+  <button class="iconbtn" id="lay-4" type="button" title="4 Fenster" aria-label="Vier Fenster">⊞</button>
+  <button class="iconbtn" id="settings-btn" type="button" title="Einstellungen" aria-label="Einstellungen">⚙</button>
+  <div class="clocks" id="clocks"></div>
+</header>
+<div class="tape" aria-label="Laufband"><div class="tape-in" id="tape"></div></div>
+<nav class="keys" id="keys" aria-label="Funktionen"></nav>
+<div class="mode" id="mode-banner" hidden></div>
+<main class="work l4" id="work"></main>
+<footer class="status" id="status"></footer>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="overlay" id="settings" hidden>
+  <div class="help-box set-body"></div>
+</div>

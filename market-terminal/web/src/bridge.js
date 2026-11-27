@@ -19,6 +19,11 @@
   const twelve = require('twelvedata');
   const snapshot = require('snapshot');
   const { WebStore } = require('webstore');
+  const { analyze } = require('recommend');
+  const { scoreFundamentals, combine } = require('fundamental');
+  const { chartOverlays } = require('live');
+  const { parseSymbol } = require('symbols');
+  const pro = require('procore');
   const { el } = window.MT.fmt;
 
   window.MT.providerLabels = { yahoo: 'Börse' };
@@ -150,6 +155,20 @@
       hub.on(ch, (p) => emit(ch, p));
     }
     hub.start();
+    if (env.snapshotOk) {
+      // Universum regelmäßig neu laden; bei neuem Datenstand Oberfläche benachrichtigen.
+      setInterval(async () => {
+        try {
+          const d = await snapshot.load();
+          if (universeCache && d.generatedAt !== universeCache.generatedAt) {
+            universeCache = null;
+            emit('universe', await buildUniverse());
+          }
+        } catch {
+          /* alter Stand bleibt */
+        }
+      }, 60000);
+    }
     window.addEventListener('pagehide', () => hub.store.flush());
     renderModeBanner();
   })();
@@ -159,7 +178,64 @@
     return fn(hub);
   }
 
+  // ------------------------------------------------------------ Universum (alle Werte des Datensatzes)
+
+  let universeCache = null;
+
+  async function buildUniverse() {
+    if (universeCache) return universeCache;
+    if (!env.snapshotOk) {
+      universeCache = { generatedAt: null, source: null, groups: [], items: [] };
+      return universeCache;
+    }
+    const d = await snapshot.load();
+    const items = [];
+    for (const g of d.groups || []) {
+      for (const id of g.symbols) {
+        const e = d.symbols[id];
+        if (!e) continue;
+        const daily = (e.daily || []).map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v }));
+        const quote = await snapshot.fetchQuote(id);
+        let analysis = null;
+        try {
+          const tech = analyze(daily, { periodsPerYear: pro.assetClass(id, g.name) === 'KRYPTO' ? 365 : 252 });
+          analysis = combine(tech, e.fund && tech.ok ? scoreFundamentals(e.fund, tech.price) : null);
+        } catch {
+          analysis = null;
+        }
+        const intraday = ((e.tf && e.tf['1D']) || []).map((r) => r[4]);
+        items.push({
+          id,
+          group: g.name,
+          cls: pro.assetClass(id, g.name),
+          region: pro.REGION[id] || null,
+          name: quote.name || id,
+          quote,
+          fund: e.fund || null,
+          analysis,
+          perf: pro.perfStats(daily, quote.price),
+          spark: intraday.length > 1 ? intraday : daily.slice(-30).map((c) => c.c),
+          news: (e.news || []).map((n) => ({ ...n, symbol: id })),
+        });
+      }
+    }
+    universeCache = { generatedAt: d.generatedAt, source: d.source, groups: d.groups, items };
+    return universeCache;
+  }
+
+  /** Kerzen + Overlays für ein Chartfenster, unabhängig vom aktiven Chart des DataHub. */
+  async function candlesFor(id, timeframe) {
+    const spec = parseSymbol(id);
+    if (!spec) throw new Error(`Ungültiges Symbol: ${id}`);
+    const provider = spec.provider === 'binance' ? binance : spec.provider === 'demo' ? demoProvider : stocks;
+    const candles = await provider.fetchCandles(spec.symbol, timeframe);
+    return { id: spec.id, timeframe, candles, overlays: chartOverlays(candles) };
+  }
+
   window.terminal = {
+    universe: () => ready.then(buildUniverse),
+    candles: (id, tf) => ready.then(() => candlesFor(String(id), String(tf))),
+    env: () => ready.then(() => ({ ...env })),
     snapshot: () => withHub((h) => ({ ...h.snapshot(), demo: env.demo })),
     addSymbol: (input) => withHub((h) => h.addSymbol(String(input))),
     removeSymbol: (id) => withHub((h) => h.removeSymbol(String(id))),
@@ -210,7 +286,9 @@
         env.networkOk
           ? 'Neue Daten werden automatisch nachgeladen; Krypto (BTCUSDT …) läuft in Echtzeit. '
           : 'Schnappschuss ohne laufende Aktualisierung – Live-Version unter ⚙. ',
-        el('button', { class: 'linkish', type: 'button', text: 'Alle Märkte ▸', onclick: openMarkets }),
+        document.getElementById('markets')
+          ? el('button', { class: 'linkish', type: 'button', text: 'Alle Märkte ▸', onclick: openMarkets })
+          : 'Befehl WEI, EQS oder HMAP zeigt alle Märkte.',
       );
       b.hidden = false;
       return;
@@ -384,15 +462,20 @@
     );
   }
 
-  document.getElementById('markets-btn').addEventListener('click', openMarkets);
-  document.getElementById('markets').addEventListener('click', (e) => {
+  // Elemente der klassischen Oberfläche sind in der Profi-Oberfläche nicht vorhanden.
+  const on = (id, ev, fn) => {
+    const node = document.getElementById(id);
+    if (node) node.addEventListener(ev, fn);
+  };
+  on('markets-btn', 'click', openMarkets);
+  on('markets', 'click', (e) => {
     if (e.target.id === 'markets') e.currentTarget.hidden = true;
   });
-  document.getElementById('settings-btn').addEventListener('click', openSettings);
-  document.getElementById('help-btn').addEventListener('click', () => {
+  on('settings-btn', 'click', openSettings);
+  on('help-btn', 'click', () => {
     document.getElementById('help').classList.remove('hidden');
   });
-  document.getElementById('settings').addEventListener('click', (e) => {
+  on('settings', 'click', (e) => {
     if (e.target.id === 'settings') e.currentTarget.hidden = true;
   });
 })();

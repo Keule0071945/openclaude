@@ -34,6 +34,7 @@ const MODULES = {
   shims: 'web/src/shims.js',
   yahoo: 'src/main/providers/yahoo.js',
   snapshot: 'web/src/snapshot.js',
+  procore: 'web/src/pro/core.js',
 };
 
 function safeScript(js) {
@@ -64,14 +65,15 @@ ${defs}
 }
 
 function build() {
-  const css = r('src/renderer/styles.css') + '\n' + r('web/web.css');
+  const css = r('web/src/pro/pro.css');
   const scripts = [
     bundleModules(),
     r('src/renderer/format.js'),
     `window.MT.liveUrl = ${JSON.stringify(LIVE_URL)};`,
     r('src/renderer/chart.js'),
     r('web/src/bridge.js'),
-    r('src/renderer/app.js'),
+    r('web/src/pro/functions.js'),
+    r('web/src/pro/app.js'),
   ]
     .map((js) => `<script>\n${safeScript(js)}\n</script>`)
     .join('\n');
@@ -84,7 +86,7 @@ function build() {
     '<meta name="apple-mobile-web-app-title" content="Meridian">',
     `<style>\n${css}\n</style>`,
   ].join('\n');
-  const body = r('web/template.html');
+  const body = r('web/pro-template.html');
   const fragment = `${head}\n${body}\n${scripts}\n`;
   const document = `<!doctype html>
 <html lang="de">

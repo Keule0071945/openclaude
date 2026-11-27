@@ -28,6 +28,12 @@ Pakete werden jeweils auf dem eigenen Betriebssystem gebaut (Windows-Installer u
 
 ## iPad / Browser
 
+Die Web-Version ist ein Profi-Terminal mit bis zu **vier verknüpften Fenstern**, Funktionscodes mit
+Autovervollständigung (`SAP FA`, `DAX GP 1J`, `HMAP`, `EQS` …), Laufband und Funktionstasten. Funktionen:
+DES, GP, VOTUM, FA, ANR, INS, GOV, DEAL, RV, CN (je Wert) sowie WEI, MOV, HMAP, EQS, SIGS, ERN, FX, CMDTY,
+ZINS, KRYPTO, TOP, MON, ALRT, HELP (Markt). `HELP` im Terminal erklärt alle.
+
+
 `web/index.html` ist dieselbe App als einzelne Webseite (Touch-Bedienung, Quer- und Hochformat):
 
 - **Echte Kurse ohne Schlüssel:** Der GitHub-Workflow `Market snapshot` ruft bei Yahoo Finance rund 60 Werte ab

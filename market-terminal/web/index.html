@@ -10,21 +10,26 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Meridian">
 <style>
+/* Meridian Terminal – Profi-Oberfläche (Web/iPad). Bewusst ein einziges dunkles Erscheinungsbild. */
 :root {
-  --bg: #0b0d10;
-  --panel: #10141a;
-  --panel-2: #151a21;
-  --border: #1f262f;
-  --text: #d6dbe1;
-  --muted: #6b7480;
-  --dim: #48505b;
-  --accent: #f5a524;
-  --accent-dim: #8a5d12;
-  --up: #22c55e;
-  --down: #ef4444;
-  --blue: #38bdf8;
-  --violet: #7c6cf2;
-  --mono: 'JetBrains Mono', 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --bg: #030405;
+  --pane: #07090b;
+  --pane-2: #0d1014;
+  --line: #1c2229;
+  --line-2: #2a323c;
+  --amber: #ffa82e;
+  --amber-hi: #ffc266;
+  --amber-dim: #7a4d0c;
+  --bar: #f08c00;
+  --white: #eef1f4;
+  --text: #c9d0d8;
+  --muted: #7d8794;
+  --dim: #4a535e;
+  --up: #2fd47c;
+  --down: #ff5f52;
+  --blue: #59b4ff;
+  --yellow: #ffd84a;
+  --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   color-scheme: dark;
 }
 
@@ -34,12 +39,21 @@
 
 html,
 body {
-  margin: 0;
   height: 100%;
+}
+
+body {
+  margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 12px/1.4 var(--mono);
+  font: 12.5px/1.35 var(--mono);
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
 
@@ -49,560 +63,783 @@ button {
   background: none;
   border: 0;
   cursor: pointer;
+  padding: 0;
 }
 
 input,
 select {
   font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  padding: 4px 6px;
+  color: var(--white);
+  background: #000;
+  border: 1px solid var(--line-2);
+  border-radius: 0;
+  padding: 3px 6px;
   outline: none;
   user-select: text;
 }
 
 input:focus,
 select:focus {
-  border-color: var(--accent);
+  border-color: var(--amber);
+}
+
+:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 1px;
 }
 
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+
 .up {
   color: var(--up);
 }
+
 .down {
   color: var(--down);
 }
+
+.amber {
+  color: var(--amber);
+}
+
+.white {
+  color: var(--white);
+}
+
 .muted {
   color: var(--muted);
 }
-.hidden {
-  display: none !important;
+
+.blue {
+  color: var(--blue);
 }
 
-/* ---------------------------------------------------------------- Kopfzeile */
-
-.topbar {
-  height: 44px;
+/* ------------------------------------------------------------ Kopfzeile */
+.top {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 0 12px;
-  background: #07090b;
-  border-bottom: 1px solid var(--border);
+  gap: 10px;
+  padding-block: 6px 5px;
+  flex-wrap: wrap;
 }
 
 .brand {
   font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--accent);
+  letter-spacing: 0.16em;
+  color: var(--amber);
   white-space: nowrap;
 }
-.brand-mark {
-  color: var(--accent);
-}
-.brand-sub {
-  margin-left: 6px;
+
+.brand small {
   color: var(--muted);
   font-weight: 400;
+  letter-spacing: 0.1em;
+  margin-left: 6px;
+}
+
+.cmdwrap {
+  position: relative;
+  flex: 1;
+  min-width: 280px;
 }
 
 .cmd {
-  flex: 1;
+  display: flex;
+  height: 30px;
+  border: 1px solid var(--amber-dim);
+  background: #000;
+}
+
+.cmd:focus-within {
+  border-color: var(--amber);
+}
+
+.cmd-sec {
+  padding: 0 8px;
   display: flex;
   align-items: center;
-  background: var(--bg);
-  border: 1px solid var(--accent-dim);
-  border-radius: 2px;
-  height: 30px;
-  max-width: 760px;
-}
-.cmd:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px rgba(245, 165, 36, 0.25);
-}
-.cmd-prompt {
-  padding: 0 8px;
-  color: var(--accent);
+  background: #1a1104;
+  color: var(--amber-hi);
   font-weight: 700;
+  white-space: nowrap;
+  border-right: 1px solid var(--amber-dim);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.cmd-input {
+
+.cmd input {
   flex: 1;
   border: 0;
   background: transparent;
   text-transform: uppercase;
-  font-size: 13px;
-  padding: 0;
-  height: 100%;
+  font-size: 14px;
+  color: var(--amber-hi);
+  min-width: 0;
 }
-.cmd-input::placeholder {
+
+.cmd input::placeholder {
   text-transform: none;
   color: var(--dim);
 }
-.cmd-go {
-  height: 100%;
-  padding: 0 14px;
-  background: var(--accent);
-  color: #000;
+
+.go {
+  background: #1d8f4a;
+  color: #eafff2;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  padding: 0 14px;
+  letter-spacing: 0.06em;
+}
+
+.suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 31px;
+  z-index: 40;
+  background: #0b0d10;
+  border: 1px solid var(--amber-dim);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.sg {
+  display: grid;
+  grid-template-columns: 26px 110px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid #14181d;
+}
+
+.sg.on,
+.sg:hover {
+  background: #1a1104;
+}
+
+.sg .k {
+  font-size: 10px;
+  color: #000;
+  background: var(--amber);
+  text-align: center;
+  padding: 1px 0;
+}
+
+.sg .k.sec {
+  background: var(--yellow);
+}
+
+.sg .v {
+  color: var(--white);
+  font-weight: 700;
+}
+
+.sg .d {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .clocks {
   display: flex;
-  gap: 14px;
-  margin-left: auto;
+  gap: 10px;
   white-space: nowrap;
 }
+
 .clock {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  line-height: 1.15;
+  line-height: 1.1;
 }
-.clock-city {
-  font-size: 10px;
+
+.clock b {
+  font-size: 9.5px;
   color: var(--muted);
+  font-weight: 400;
   letter-spacing: 0.08em;
 }
-.clock-time {
+
+.clock span {
+  color: var(--white);
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------------------------------------------------------------- Raster */
+.iconbtn {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-2);
+  color: var(--text);
+}
 
-.grid {
-  height: calc(100% - 44px - 24px);
+.iconbtn.on {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+/* ------------------------------------------------------------ Laufband */
+.tape {
+  height: 22px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: #000;
+  position: relative;
+}
+
+.tape-in {
+  display: flex;
+  gap: 26px;
+  white-space: nowrap;
+  position: absolute;
+  top: 3px;
+  left: 0;
+  animation: tape 90s linear infinite;
+}
+
+.tape-item b {
+  color: var(--amber);
+  font-weight: 700;
+  margin-right: 6px;
+}
+
+.tape-item .p {
+  color: var(--white);
+  margin-right: 6px;
+}
+
+@keyframes tape {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ------------------------------------------------------------ Funktionstasten */
+.keys {
+  display: flex;
+  gap: 4px;
+  padding-block: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.keys::-webkit-scrollbar {
+  display: none;
+}
+
+.key {
+  flex: none;
+  height: 24px;
+  padding: 0 8px;
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+}
+
+.key.fn {
+  background: #2a1a03;
+  color: var(--amber-hi);
+  border: 1px solid #4d3108;
+}
+
+.key.mkt {
+  background: #071d33;
+  color: #9fd2ff;
+  border: 1px solid #0f3a63;
+}
+
+.key.on {
+  background: var(--amber);
+  color: #000;
+  border-color: var(--amber);
+}
+
+.key-sep {
+  flex: none;
+  width: 1px;
+  background: var(--line-2);
+  margin: 2px 4px;
+}
+
+/* ------------------------------------------------------------ Arbeitsfläche */
+.mode {
+  padding: 4px 8px;
+  margin-bottom: 4px;
+  background: #1a1104;
+  border-left: 3px solid var(--amber);
+  color: #f3d49a;
+  font-size: 11.5px;
+}
+
+.work {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(300px, 22%) 1fr minmax(340px, 25%);
-  gap: 1px;
-  background: var(--border);
+  gap: 4px;
+  padding-bottom: 4px;
+}
+
+.work.l4 {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.work.l2 {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.work.l1 {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .panel {
-  background: var(--panel);
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  min-width: 0;
+  background: var(--pane);
+  border: 1px solid var(--line);
 }
 
-.panel-head {
+.panel.focus {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 1px var(--amber-dim);
+}
+
+.panel[hidden] {
+  display: none !important;
+}
+
+.ptitle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 28px;
-  padding: 0 10px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel-2);
-}
-.panel-title {
-  color: var(--accent);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-}
-.panel-meta {
-  color: var(--muted);
-}
-
-/* ---------------------------------------------------------------- Watchlist */
-
-.watch-cols,
-.watch-row {
-  display: grid;
-  grid-template-columns: 1fr 92px 72px 84px;
-  align-items: center;
-  gap: 6px;
-  padding: 0 10px;
-}
-.watch-cols {
+  gap: 8px;
   height: 22px;
-  color: var(--muted);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  border-bottom: 1px solid var(--border);
+  padding: 0 6px;
+  background: var(--bar);
+  color: #000;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
 }
-.watch-list {
-  overflow-y: auto;
+
+.panel:not(.focus) .ptitle {
+  background: #6e4304;
+  color: #ffd9a1;
+}
+
+.ptitle .pn {
+  background: #000;
+  color: var(--amber);
+  padding: 0 5px;
+  line-height: 16px;
+}
+
+.ptitle .pt {
+  overflow: hidden;
+  text-overflow: ellipsis;
   flex: 1;
 }
-.watch-row {
-  height: 40px;
-  border-bottom: 1px solid #161b22;
-  cursor: pointer;
-  position: relative;
+
+.ptitle .pc {
+  font-weight: 400;
+  opacity: 0.85;
 }
-.watch-row:hover {
-  background: #141a21;
-}
-.watch-row.active {
-  background: #1a1f27;
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-.w-sym {
-  min-width: 0;
-}
-.w-ticker {
+
+.pbtn {
   font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 0 5px;
+  line-height: 18px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
 }
-.w-name {
-  font-size: 10px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+
+.pbody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  -webkit-overflow-scrolling: touch;
 }
-.w-price {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  padding: 2px 3px;
-  border-radius: 2px;
-}
-.w-err {
-  color: var(--down);
-  font-size: 10px;
-}
-.w-actions {
-  position: absolute;
-  right: 6px;
-  top: 4px;
-  display: none;
-  gap: 2px;
-  background: #1a1f27;
-}
-.watch-row:hover .w-actions {
+
+.ptools {
   display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
 }
-.w-actions button {
-  width: 18px;
-  height: 16px;
-  font-size: 10px;
+
+.chip {
+  padding: 2px 8px;
+  border: 1px solid var(--line-2);
   color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-}
-.w-actions button:hover {
-  color: var(--accent);
-  border-color: var(--accent);
+  font-weight: 700;
 }
 
-@keyframes flash-up {
-  from {
-    background: rgba(34, 197, 94, 0.45);
-  }
-  to {
-    background: transparent;
-  }
-}
-@keyframes flash-down {
-  from {
-    background: rgba(239, 68, 68, 0.45);
-  }
-  to {
-    background: transparent;
-  }
-}
-.flash-up {
-  animation: flash-up 0.8s ease-out;
-}
-.flash-down {
-  animation: flash-down 0.8s ease-out;
+.chip.on {
+  background: var(--amber);
+  color: #000;
+  border-color: var(--amber);
 }
 
-/* ---------------------------------------------------------------- Signale */
+.empty {
+  padding: 14px 10px;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------ Tabellen */
+table.t {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.t th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #10141a;
+  color: var(--amber);
+  font-weight: 700;
+  font-size: 11px;
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line-2);
+  white-space: nowrap;
+}
+
+.t th.num {
+  text-align: right;
+}
+
+.t th.sort {
+  cursor: pointer;
+}
+
+.t th.sorted::after {
+  content: ' ▾';
+}
+
+.t th.sorted.asc::after {
+  content: ' ▴';
+}
+
+.t td {
+  padding: 3px 6px;
+  border-bottom: 1px solid #12161b;
+  white-space: nowrap;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t tr.row {
+  cursor: pointer;
+}
+
+.t tr.row:hover td,
+.t tr.row.sel td {
+  background: #16110a;
+}
+
+.t tr.grp td {
+  color: var(--amber);
+  background: #0b0e12;
+  font-weight: 700;
+  padding-top: 7px;
+  letter-spacing: 0.06em;
+}
+
+.t tr.med td {
+  color: var(--blue);
+  border-top: 1px solid var(--line-2);
+}
+
+.t td.sym {
+  color: var(--white);
+  font-weight: 700;
+}
+
+.t td.name {
+  color: var(--muted);
+  max-width: 180px;
+}
+
+.t td.wrap {
+  white-space: normal;
+  max-width: none;
+}
 
 .sig {
   display: inline-block;
-  text-align: center;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  padding: 2px 4px;
-  border-radius: 2px;
-  white-space: nowrap;
+  padding: 0 5px;
+  line-height: 15px;
   border: 1px solid transparent;
 }
+
 .sig-strong-buy {
   background: #15803d;
   color: #ecfdf5;
 }
+
 .sig-buy {
   color: var(--up);
   border-color: #166534;
 }
+
 .sig-hold {
   color: #cbd5e1;
   border-color: #3a4350;
 }
+
 .sig-sell {
   color: var(--down);
   border-color: #7f1d1d;
 }
+
 .sig-strong-sell {
   background: #b91c1c;
   color: #fef2f2;
 }
+
 .sig-na {
   color: var(--dim);
-  border-color: var(--border);
+  border-color: var(--line);
 }
 
-/* ---------------------------------------------------------------- Mitte */
-
-.quote-head {
+/* ------------------------------------------------------------ Kennzahlen-Raster */
+.sec-head {
   display: flex;
   align-items: flex-end;
-  gap: 24px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
-  min-height: 70px;
+  gap: 16px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
-.q-title {
+
+.sec-head .nm {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-.q-sym {
+
+.sec-head .id {
+  color: var(--amber);
   font-size: 18px;
   font-weight: 700;
-  color: var(--accent);
-  letter-spacing: 0.04em;
 }
-.q-name {
+
+.sec-head .full {
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 360px;
 }
-.q-price {
-  font-size: 26px;
+
+.sec-head .px {
+  font-size: 22px;
+  color: var(--white);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
 }
-.q-ccy {
-  font-size: 12px;
-  color: var(--muted);
-  margin-left: 4px;
-  font-weight: 400;
-}
-.q-change {
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.q-stats {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  gap: 2px 18px;
-  margin-left: auto;
-}
-.q-stat {
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-}
-.q-stat span:first-child {
-  color: var(--muted);
-}
-.badge {
+
+.tag {
   display: inline-block;
   font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 2px;
-  border: 1px solid var(--border);
-  color: var(--muted);
+  font-weight: 700;
+  padding: 0 4px;
+  line-height: 14px;
+  color: #000;
+  background: var(--yellow);
   margin-left: 6px;
   vertical-align: middle;
 }
-.badge.open {
-  color: var(--up);
-  border-color: #166534;
-}
-.badge.live {
-  color: #000;
+
+.tag.open {
   background: var(--up);
-  border-color: var(--up);
 }
 
-.chart-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+.tag.closed {
+  background: #3a4350;
+  color: #dfe5ec;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0 18px;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--border);
 }
-.tf-group {
+
+.kv .r {
   display: flex;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  border-bottom: 1px dotted #1a1f25;
 }
-.tf {
-  padding: 3px 9px;
-  border: 1px solid var(--border);
+
+.kv .r span:first-child {
   color: var(--muted);
-  border-radius: 2px;
 }
-.tf:hover {
-  color: var(--text);
+
+.kv .r span:last-child {
+  color: var(--white);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
-.tf.active {
-  color: #000;
-  background: var(--accent);
-  border-color: var(--accent);
+
+.h {
+  color: var(--amber);
   font-weight: 700;
-}
-.chart-legend {
-  display: flex;
-  gap: 14px;
-  color: var(--muted);
+  letter-spacing: 0.08em;
+  padding: 8px 10px 3px;
   font-size: 11px;
-  align-items: center;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
 }
-.lg::before {
-  content: '';
-  display: inline-block;
-  width: 14px;
-  height: 2px;
-  margin-right: 5px;
-  vertical-align: middle;
+
+.para {
+  padding: 4px 10px 10px;
+  color: var(--text);
+  line-height: 1.5;
+  white-space: normal;
+  user-select: text;
 }
-.lg-sma20::before {
-  background: var(--accent);
+
+.range {
+  position: relative;
+  height: 6px;
+  background: linear-gradient(90deg, #4a1c18, #2a313b, #14402a);
+  margin: 10px 10px 2px;
 }
-.lg-sma50::before {
+
+.range i {
+  position: absolute;
+  top: -4px;
+  width: 3px;
+  height: 14px;
+  background: var(--white);
+  transform: translateX(-1px);
+}
+
+.range i.tgt {
   background: var(--blue);
 }
-.lg-bb::before {
-  border-top: 2px dashed var(--violet);
-  height: 0;
-}
-.chart-hint {
-  color: var(--dim);
-}
-.chart-wrap {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  cursor: crosshair;
-}
-.chart-canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  touch-action: none;
-}
-.chart-status {
-  position: absolute;
-  inset: 0;
+
+.range-l {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  padding: 0 10px 6px;
   color: var(--muted);
-  pointer-events: none;
+  font-size: 11px;
 }
 
-/* ---------------------------------------------------------------- Rechte Spalte */
-
-.side {
+.perf {
   display: grid;
-  grid-template-rows: auto 1fr;
-  gap: 1px;
-  min-height: 0;
-  background: var(--border);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
-.rec {
-  overflow-y: auto;
-  max-height: 62vh;
-}
-.rec-body {
-  padding: 10px 12px;
+.perf div {
+  padding: 5px 6px;
+  border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: flex-end;
 }
-.rec-top {
+
+.perf div:last-child {
+  border-right: 0;
+}
+
+.perf b {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 10.5px;
+}
+
+/* ------------------------------------------------------------ Votum */
+.vt {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  padding: 10px;
+  flex-wrap: wrap;
 }
-.rec-signal {
+
+.vt .big {
   font-size: 16px;
-  padding: 6px 10px;
-  min-width: 150px;
+  padding: 6px 12px;
 }
-.rec-score {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.rec-score-val {
-  font-size: 18px;
+
+.vt .sc {
+  font-size: 22px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
 .gauge {
   position: relative;
   height: 8px;
-  border-radius: 2px;
+  margin: 0 10px 4px;
   background: linear-gradient(90deg, #b91c1c 0%, #7f1d1d 25%, #334155 42%, #334155 58%, #166534 75%, #15803d 100%);
 }
-.gauge-marker {
+
+.gauge i {
   position: absolute;
   top: -3px;
   width: 3px;
   height: 14px;
   background: #fff;
   box-shadow: 0 0 0 1px #000;
-  transform: translateX(-1px);
 }
-.gauge-scale {
-  display: flex;
-  justify-content: space-between;
+
+.fx {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 90px;
+  gap: 4px 10px;
+  padding: 4px 10px;
+  align-items: center;
+  border-bottom: 1px solid #12161b;
+}
+
+.fx .l {
+  color: var(--white);
+}
+
+.fx .l small {
+  display: block;
   color: var(--dim);
-  font-size: 9px;
-  margin-top: 2px;
 }
-.factors {
-  width: 100%;
-  border-collapse: collapse;
-}
-.factors td {
-  padding: 3px 0;
-  border-bottom: 1px solid #161b22;
-  vertical-align: top;
-}
-.f-label {
-  white-space: nowrap;
-  width: 1%;
-  padding-right: 8px !important;
-}
-.f-note {
+
+.fx .n {
   color: var(--muted);
-  font-size: 10px;
+  white-space: normal;
 }
-.f-bar {
-  width: 70px;
-  padding-left: 8px !important;
-}
+
 .bar {
   position: relative;
   height: 6px;
-  background: #1a2029;
-  margin-top: 4px;
+  background: #151a20;
 }
+
 .bar::after {
   content: '';
   position: absolute;
@@ -612,718 +849,396 @@ select:focus {
   height: 10px;
   background: var(--dim);
 }
-.bar-fill {
+
+.bar i {
   position: absolute;
   top: 0;
   height: 100%;
 }
-.levels {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 14px;
-}
-.level {
+
+/* ------------------------------------------------------------ Analysten */
+.votes {
   display: flex;
-  justify-content: space-between;
-}
-.level span:first-child {
-  color: var(--muted);
-}
-.section-title {
-  color: var(--muted);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 2px;
-}
-.disclaimer {
-  color: var(--dim);
-  font-size: 10px;
+  height: 22px;
+  margin: 8px 10px 4px;
+  gap: 2px;
+  font-weight: 700;
+  font-size: 11px;
 }
 
-.tabs-panel {
-  min-height: 0;
-}
-.tabs {
+.votes div {
   display: flex;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel-2);
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  color: #000;
 }
-.tab {
-  padding: 6px 12px;
-  color: var(--muted);
-  letter-spacing: 0.08em;
-  border-bottom: 2px solid transparent;
+
+.v-sb {
+  background: #15803d;
+  color: #ecfdf5 !important;
 }
-.tab.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
+
+.v-b {
+  background: var(--up);
 }
-.tab-body {
+
+.v-h {
+  background: #64748b;
+}
+
+.v-s {
+  background: var(--down);
+}
+
+.v-ss {
+  background: #b91c1c;
+  color: #fef2f2 !important;
+}
+
+/* ------------------------------------------------------------ Heatmap */
+.hmap {
+  position: absolute;
+  inset: 0;
+}
+
+.tile {
+  position: absolute;
+  overflow: hidden;
+  border: 1px solid #000;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  color: #fff;
+  cursor: pointer;
+  line-height: 1.15;
+}
+
+.tile b {
+  font-size: 13px;
+}
+
+.tile span {
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+/* ------------------------------------------------------------ Chart */
+.chartbox {
+  position: absolute;
+  inset: 0;
+}
+
+.chartbox .chart-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: none;
+}
+
+.gp {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.gp .cv {
   flex: 1;
-  overflow-y: auto;
-  min-height: 0;
+  position: relative;
+  min-height: 160px;
 }
-.list-item {
-  padding: 7px 12px;
-  border-bottom: 1px solid #161b22;
-}
-.news-item {
+
+/* ------------------------------------------------------------ Liste / News */
+.li {
+  padding: 6px 10px;
+  border-bottom: 1px solid #12161b;
   cursor: pointer;
 }
-.news-item:hover {
-  background: #141a21;
-}
-.news-item:hover .news-title {
-  color: var(--accent);
-}
-.news-meta {
-  color: var(--muted);
-  font-size: 10px;
-}
-.empty {
-  padding: 14px 12px;
-  color: var(--muted);
-}
-.alert-form {
-  display: flex;
-  gap: 6px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  align-items: center;
-}
-.alert-form input {
-  width: 110px;
-}
-.btn {
-  padding: 4px 10px;
-  border: 1px solid var(--accent-dim);
-  color: var(--accent);
-  border-radius: 2px;
-}
-.btn:hover {
-  background: rgba(245, 165, 36, 0.12);
-}
-.alert-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.alert-item.triggered {
-  color: var(--muted);
-}
-.x-btn {
-  color: var(--muted);
-  padding: 0 4px;
-}
-.x-btn:hover {
-  color: var(--down);
+
+.li:hover {
+  background: #11151a;
 }
 
-/* ---------------------------------------------------------------- Statusleiste */
+.li .ttl {
+  color: var(--white);
+  white-space: normal;
+}
 
-.statusbar {
-  height: 24px;
+.li .meta {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.li .meta b {
+  color: var(--amber);
+}
+
+/* ------------------------------------------------------------ Hilfe */
+.help-grid {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 2px 10px;
+  padding: 6px 10px;
+}
+
+.help-grid b {
+  color: var(--amber);
+}
+
+/* ------------------------------------------------------------ Statuszeile & Toasts */
+.status {
   display: flex;
+  gap: 14px;
   align-items: center;
-  gap: 16px;
-  padding: 0 10px;
-  background: #07090b;
-  border-top: 1px solid var(--border);
+  height: 20px;
   color: var(--muted);
   font-size: 11px;
   white-space: nowrap;
+  overflow: hidden;
+  padding-bottom: 2px;
 }
-.feed {
-  margin-right: 12px;
-}
-.dot {
+
+.status .dot {
   display: inline-block;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  margin-right: 5px;
-  background: var(--dim);
-}
-.dot.live {
   background: var(--up);
-  box-shadow: 0 0 6px var(--up);
+  margin-right: 5px;
 }
-.dot.warn {
-  background: var(--accent);
-}
-.dot.err {
-  background: var(--down);
-}
-.status-msg {
+
+.status .msg {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: var(--amber-hi);
 }
-.keys {
-  color: var(--dim);
-}
-
-/* ---------------------------------------------------------------- Toasts / Hilfe */
 
 .toasts {
   position: fixed;
-  right: 14px;
-  bottom: 34px;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 6px;
-  z-index: 20;
+  z-index: 60;
   pointer-events: none;
 }
+
 .toast {
-  background: #151a21;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  padding: 8px 12px;
-  min-width: 260px;
-  max-width: 420px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
-  animation: toast-in 0.15s ease-out;
+  background: #0d1014;
+  border: 1px solid var(--line-2);
+  border-left: 3px solid var(--amber);
+  padding: 7px 10px;
+  max-width: 380px;
+  color: var(--white);
 }
-.toast.error {
+
+.toast.err {
   border-left-color: var(--down);
 }
+
 .toast.ok {
   border-left-color: var(--up);
 }
-.toast-title {
-  font-weight: 700;
-}
-@keyframes toast-in {
-  from {
-    transform: translateY(6px);
-    opacity: 0;
+
+/* ------------------------------------------------------------ Hochformat / schmal */
+@media (max-width: 1000px) {
+  body {
+    overflow: auto;
+    height: auto;
+    min-height: 100%;
+  }
+  .work.l4,
+  .work.l2,
+  .work.l1 {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: 62vh;
+  }
+  .clocks .clock:nth-child(n + 3) {
+    display: none;
   }
 }
 
+@media (max-width: 640px) {
+  .clocks,
+  .brand small {
+    display: none;
+  }
+  .work.l4,
+  .work.l2,
+  .work.l1 {
+    grid-auto-rows: 70vh;
+  }
+}
+
+@media (pointer: coarse) {
+  .cmd input,
+  input,
+  select {
+    font-size: 16px;
+  }
+  .key {
+    height: 30px;
+    padding: 0 11px;
+  }
+  .t td {
+    padding: 6px 6px;
+  }
+  .chip {
+    padding: 5px 10px;
+  }
+  .pbtn {
+    padding: 2px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tape-in {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------ Chart-Fläche */
+.cv .chart-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: none;
+}
+
+/* ------------------------------------------------------------ Einstellungen (Dialog der Datenbrücke) */
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.7);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 30;
-}
-.help-box {
-  background: var(--panel);
-  border: 1px solid var(--accent-dim);
-  padding: 18px 22px;
-  max-width: 760px;
-}
-.help-title {
-  color: var(--accent);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  margin-bottom: 10px;
-}
-.help-table td {
-  padding: 3px 18px 3px 0;
-  vertical-align: top;
-}
-.help-table td:first-child {
-  color: var(--accent);
-  white-space: nowrap;
-}
-.help-note {
-  color: var(--muted);
-  max-width: 680px;
-}
-.help-close {
-  color: var(--dim);
-  text-align: right;
-}
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-thumb {
-  background: #232a33;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-/* ---------------------------------------------------------------- Gesamtvotum & Flüsse */
-.rec-split {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  color: var(--muted);
-}
-.rec-split b {
-  font-variant-numeric: tabular-nums;
-}
-.tab-body .levels {
-  grid-template-columns: 1fr;
-}
-.flow-summary {
-  margin-top: 6px;
-  line-height: 1.5;
-  white-space: normal;
-}
-.votes {
-  display: flex;
-  height: 18px;
-  gap: 2px;
-  font-size: 10px;
-  font-weight: 700;
-}
-.vote {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #000;
-  min-width: 16px;
-}
-.v-sb {
-  background: #15803d;
-  color: #ecfdf5;
-}
-.v-b {
-  background: var(--up);
-}
-.v-h {
-  background: #64748b;
-}
-.v-s {
-  background: var(--down);
-}
-.v-ss {
-  background: #b91c1c;
-  color: #fef2f2;
-}
-.list-item.section-title {
-  padding-top: 12px;
-  color: var(--accent);
-  border-bottom: 1px solid var(--border);
-}
-
-/* Ergänzungen für die Web-/iPad-Version (nach styles.css geladen). */
-
-html,
-body {
-  height: 100%;
-}
-
-body {
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  color: var(--text);
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  -webkit-text-size-adjust: 100%;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.topbar {
-  flex-wrap: wrap;
-  height: auto;
-  min-height: 44px;
-  padding-block: 6px;
-  row-gap: 6px;
-}
-.cmd {
-  min-width: 0;
-}
-.top-actions {
-  display: flex;
-  gap: 6px;
-}
-.icon-btn {
-  width: 32px;
-  height: 30px;
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  color: var(--muted);
-  font-size: 15px;
-}
-.icon-btn:hover,
-.icon-btn:focus-visible {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.mode-banner {
-  padding: 6px 12px;
-  background: #1c1608;
-  border-bottom: 1px solid var(--accent-dim);
-  color: #e9c77a;
-  font-size: 11px;
-}
-.mode-banner b {
-  color: var(--accent);
-  letter-spacing: 0.08em;
-}
-
-.grid {
-  height: auto;
-  flex: 1;
-  min-height: 0;
-}
-
-.statusbar {
-  flex-shrink: 0;
+  padding: 16px;
 }
 
 .overlay[hidden] {
   display: none;
 }
+
 .help-box {
-  max-height: calc(100% - 40px);
+  background: var(--pane-2);
+  border: 1px solid var(--amber-dim);
+  padding: 16px 18px;
+  max-height: calc(100% - 32px);
   overflow-y: auto;
-  margin: 0 16px;
 }
-.help-scroll {
-  overflow-x: auto;
-}
+
 .set-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   width: min(560px, 100%);
 }
+
 .set-sec {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
+
 .set-sec p {
   margin: 0;
+  white-space: normal;
 }
-.set-sec .alert-form {
-  padding: 0;
-  border: 0;
+
+.help-title,
+.section-title {
+  color: var(--amber);
+  font-weight: 700;
+  letter-spacing: 0.1em;
 }
-.set-sec .alert-form input {
+
+.section-title {
+  font-size: 11px;
+  border-bottom: 1px solid var(--line-2);
+  padding-bottom: 2px;
+}
+
+.btn {
+  padding: 5px 12px;
+  border: 1px solid var(--amber-dim);
+  color: var(--amber);
+}
+
+.btn[disabled] {
+  opacity: 0.4;
+}
+
+.alert-form {
+  display: flex;
+  gap: 6px;
+}
+
+.alert-form input {
   flex: 1;
-  width: auto;
   min-width: 0;
 }
+
+.f-note {
+  color: var(--muted);
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.set-body a {
+  color: var(--blue);
+}
+
 .set-msg {
   color: var(--up);
 }
-.set-body a {
-  color: var(--accent);
-}
-.btn[disabled] {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
 
-/* ---------------- Touch (iPad) */
-@media (pointer: coarse) {
-  .cmd-input,
-  input,
-  select {
-    font-size: 16px; /* verhindert Auto-Zoom in Safari */
-  }
-  .cmd {
-    height: 38px;
-  }
-  .tf {
-    padding: 7px 14px;
-  }
-  .tab {
-    padding: 10px 14px;
-  }
-  .watch-row {
-    height: 50px;
-  }
-  /* Aktive Zeile wird höher; die Knöpfe sitzen darunter statt über dem Signal */
-  .watch-row.active {
-    height: 78px;
-    align-items: start;
-    padding-top: 6px;
-  }
-  .watch-row.active .w-actions {
-    display: flex;
-    top: auto;
-    bottom: 5px;
-    gap: 6px;
-    background: transparent;
-  }
-  .w-actions button {
-    width: 30px;
-    height: 26px;
-    font-size: 12px;
-  }
-  .keys,
-  .chart-hint {
-    display: none;
-  }
-}
-
-/* ---------------- iPad quer / mittlere Breite: Chart links, Watchlist + Empfehlung rechts */
-@media (min-width: 1061px) and (max-width: 1440px) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr) minmax(340px, 32%);
-    grid-template-rows: minmax(0, auto) minmax(0, 1fr);
-    grid-template-areas:
-      'center watch'
-      'center side';
-  }
-  .center {
-    grid-area: center;
-  }
-  .watch {
-    grid-area: watch;
-    max-height: 36vh;
-  }
-  .side {
-    grid-area: side;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-  .rec,
-  .side .tabs-panel {
-    flex-shrink: 0;
-    max-height: none;
-    overflow: visible;
-  }
-  .tabs-panel {
-    min-height: 240px;
-  }
-}
-
-/* ---------------- Hochformat / schmale Bildschirme: untereinander, Seite scrollt */
-@media (max-width: 1060px) {
-  html,
-  body {
-    height: auto;
-    overflow: auto;
-  }
-  body {
-    display: block;
-  }
-  .grid {
-    grid-template-columns: 1fr;
-  }
-  .watch {
-    max-height: 290px;
-  }
-  .center {
-    height: 78vh;
-    min-height: 460px;
-  }
-  .side {
-    grid-template-rows: auto auto;
-  }
-  .rec {
-    max-height: none;
-  }
-  .tabs-panel {
-    min-height: 260px;
-  }
-  .clocks .clock:nth-child(n + 3) {
-    display: none;
-  }
-  .statusbar {
-    position: sticky;
-    bottom: 0;
-  }
-}
-
-@media (max-width: 640px) {
-  .brand-sub,
-  .clocks {
-    display: none;
-  }
-  .q-stats {
-    margin-left: 0;
-    grid-template-columns: repeat(2, auto);
-  }
-  .chart-legend {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .flash-up,
-  .flash-down,
-  .toast {
-    animation: none;
-  }
-}
-
-/* ---------------- Marktübersicht */
-.mkt-btn {
-  width: auto;
-  padding: 0 10px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-  border-color: var(--accent-dim);
-}
-.linkish {
-  color: var(--accent);
-  text-decoration: underline;
-  padding: 0;
-}
-.mkt-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  border-bottom: 1px solid #161b22;
-}
-.mkt-main {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) 96px 82px;
-  gap: 8px;
-  align-items: center;
-  text-align: left;
-  padding: 8px 0;
-}
-.mkt-main:hover .mkt-sym {
-  color: var(--accent);
-}
-.mkt-sym {
-  font-weight: 700;
-}
-.mkt-name {
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#markets .set-body {
-  width: min(720px, 100%);
-}
-@media (max-width: 640px) {
-  .mkt-main {
-    grid-template-columns: 80px minmax(0, 1fr) 80px;
-  }
-  .mkt-main .num:last-child {
-    grid-column: 3;
-  }
-  .mkt-name {
-    display: none;
-  }
+.mode b {
+  color: var(--amber);
 }
 
 </style>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand"><span class="brand-mark">◆</span> MERIDIAN<span class="brand-sub">TERMINAL</span></div>
-  <form class="cmd" id="cmd-form" autocomplete="off">
-    <span class="cmd-prompt">&gt;</span>
-    <input
-      id="cmd"
-      class="cmd-input"
-      spellcheck="false"
-      autocapitalize="characters"
-      autocorrect="off"
-      enterkeyhint="go"
-      placeholder="Symbol oder Befehl – z. B. BTCUSDT, ADD AAPL, ALERT &gt; 100000"
-    />
-    <button class="cmd-go" type="submit">GO</button>
-  </form>
-  <div class="top-actions">
-    <button class="icon-btn mkt-btn" id="markets-btn" type="button" aria-label="Alle Märkte">MÄRKTE</button>
-    <button class="icon-btn" id="help-btn" type="button" aria-label="Hilfe">?</button>
-    <button class="icon-btn" id="settings-btn" type="button" aria-label="Einstellungen">⚙</button>
+<header class="top">
+  <div class="brand">◆ MERIDIAN<small>TERMINAL</small></div>
+  <div class="cmdwrap">
+    <form class="cmd" id="cmd-form" autocomplete="off">
+      <span class="cmd-sec" id="cmd-sec">KEIN WERT</span>
+      <input
+        id="cmd"
+        aria-label="Befehlszeile"
+        spellcheck="false"
+        autocapitalize="characters"
+        autocorrect="off"
+        enterkeyhint="go"
+        placeholder="Wert und Funktion – z. B. SAP FA · DAX GP 1J · HMAP · EQS · HELP"
+      />
+      <button class="go" type="submit">GO</button>
+    </form>
+    <div class="suggest" id="suggest" hidden></div>
   </div>
+  <button class="iconbtn" id="lay-1" type="button" title="1 Fenster" aria-label="Ein Fenster">▢</button>
+  <button class="iconbtn" id="lay-2" type="button" title="2 Fenster" aria-label="Zwei Fenster">◫</button>
+  <button class="iconbtn" id="lay-4" type="button" title="4 Fenster" aria-label="Vier Fenster">⊞</button>
+  <button class="iconbtn" id="settings-btn" type="button" title="Einstellungen" aria-label="Einstellungen">⚙</button>
   <div class="clocks" id="clocks"></div>
 </header>
-<div class="mode-banner" id="mode-banner" hidden></div>
-
-<main class="grid">
-  <section class="panel watch">
-    <div class="panel-head">
-      <span class="panel-title">WATCHLIST</span>
-      <span class="panel-meta" id="watch-count"></span>
-    </div>
-    <div class="watch-cols">
-      <span>SYMBOL</span><span class="num">LETZTER</span><span class="num">Δ %</span><span class="num">SIGNAL</span>
-    </div>
-    <div class="watch-list" id="watch-list"></div>
-  </section>
-
-  <section class="panel center">
-    <div class="quote-head" id="quote-head"></div>
-    <div class="chart-toolbar">
-      <div class="tf-group" id="tf-group"></div>
-      <div class="chart-legend">
-        <span class="lg lg-sma20">SMA 20</span>
-        <span class="lg lg-sma50">SMA 50</span>
-        <span class="lg lg-bb">Bollinger 20/2</span>
-        <span class="chart-hint">Wischen: Verschieben · Zwei Finger: Zoom · Doppeltipp: Reset</span>
-      </div>
-    </div>
-    <div class="chart-wrap" id="chart"></div>
-  </section>
-
-  <section class="side">
-    <div class="panel rec" id="rec"></div>
-    <div class="panel tabs-panel">
-      <div class="tabs" id="tabs">
-        <button class="tab" data-tab="news">NEWS</button>
-        <button class="tab" data-tab="alerts">ALARME</button>
-        <button class="tab" data-tab="signals">SIGNAL-LOG</button>
-      </div>
-      <div class="tab-body" id="tab-body"></div>
-    </div>
-  </section>
-</main>
-
-<footer class="statusbar">
-  <span id="feeds"></span>
-  <span class="status-msg" id="status-msg"></span>
-  <span class="keys">? Hilfe · / Befehl · ↑↓ Watchlist</span>
-</footer>
-
-<div class="toasts" id="toasts"></div>
-
+<div class="tape" aria-label="Laufband"><div class="tape-in" id="tape"></div></div>
+<nav class="keys" id="keys" aria-label="Funktionen"></nav>
+<div class="mode" id="mode-banner" hidden></div>
+<main class="work l4" id="work"></main>
+<footer class="status" id="status"></footer>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="overlay" id="settings" hidden>
   <div class="help-box set-body"></div>
-</div>
-
-<div class="overlay" id="markets" hidden>
-  <div class="help-box set-body"></div>
-</div>
-
-<div class="overlay hidden" id="help">
-  <div class="help-box">
-    <div class="help-title">BEFEHLE</div>
-    <div class="help-scroll">
-      <table class="help-table">
-        <tbody>
-          <tr><td>MÄRKTE</td><td>Alle verfügbaren Werte: Indizes, DAX, US, Devisen, Rohstoffe, Anleihen, Krypto</td></tr>
-          <tr><td>^GDAXI · SAP.DE · AAPL · GC=F</td><td>Echte Kurse (Yahoo Finance)</td></tr>
-          <tr><td>BTCUSDT · ETHUSDT</td><td>Krypto in Echtzeit (Binance, Live-Version)</td></tr>
-          <tr><td>DEMO:XYZ</td><td>Simulierter Markt</td></tr>
-          <tr><td>ADD &lt;SYM&gt;</td><td>Zur Watchlist hinzufügen</td></tr>
-          <tr><td>DEL [SYM]</td><td>Aus Watchlist entfernen</td></tr>
-          <tr><td>1D 5D 1M 6M 1Y 5Y</td><td>Chart-Zeitraum</td></tr>
-          <tr><td>ALERT [SYM] &gt; 200</td><td>Preisalarm (&gt;, &gt;=, &lt;, &lt;=)</td></tr>
-          <tr><td>ALERTS · SIG</td><td>Rechten Tab wechseln</td></tr>
-          <tr><td>POLL 60</td><td>Abfrageintervall für Aktien in Sekunden</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="help-note">
-      Signale basieren auf technischer Analyse von Tageskerzen (Trend, RSI, MACD, Bollinger, Momentum, Volumen).
-      Sie sind keine Anlageberatung.
-    </p>
-    <div class="help-close">Tippen zum Schließen</div>
-  </div>
 </div>
 
 <script>
@@ -3917,6 +3832,361 @@ module.exports = {
 };
 
 };
+defs["procore"] = function (module, exports, require) {
+'use strict';
+
+/**
+ * Reine Logik der Profi-Oberfläche (ohne DOM): Funktionsverzeichnis,
+ * Befehlsparser, Symbolauflösung, Kennzahlen, Heatmap-Layout, Devisenmatrix.
+ * Wird in Node getestet und im Browser gebündelt.
+ */
+
+const DAY = 86400000;
+
+/** Funktionsverzeichnis. scope: 'sec' = braucht einen Wert, 'mkt' = Marktübersicht. */
+const FUNCTIONS = [
+  { code: 'DES', scope: 'sec', name: 'Beschreibung', desc: 'Profil, Kennzahlen, 52-Wochen-Spanne, Performance' },
+  { code: 'GP', scope: 'sec', name: 'Kursgrafik', desc: 'Chart mit Indikatoren, 1 Tag bis 5 Jahre' },
+  { code: 'VOTUM', scope: 'sec', name: 'Empfehlung', desc: 'Gesamtvotum mit allen Faktoren und Marken' },
+  { code: 'FA', scope: 'sec', name: 'Finanzanalyse', desc: 'Umsatz, Margen, Cashflow, Bilanz, Bewertung' },
+  { code: 'ANR', scope: 'sec', name: 'Analysten', desc: 'Konsens, Stimmen, Kursziele' },
+  { code: 'INS', scope: 'sec', name: 'Insider', desc: 'Käufe und Verkäufe von Vorständen (6 Monate)' },
+  { code: 'GOV', scope: 'sec', name: 'Staatsaufträge', desc: 'US-Regierungsaufträge, Volumen und Einzelaufträge' },
+  { code: 'DEAL', scope: 'sec', name: 'Verträge & Deals', desc: 'Wesentliche Verträge, Übernahmen (SEC 8-K)' },
+  { code: 'RV', scope: 'sec', name: 'Peer-Vergleich', desc: 'Bewertung und Wachstum gegenüber der Branche' },
+  { code: 'CN', scope: 'sec', name: 'Nachrichten', desc: 'Schlagzeilen zum Wert' },
+  { code: 'WEI', scope: 'mkt', name: 'Weltindizes', desc: 'Aktienindizes nach Region' },
+  { code: 'MOV', scope: 'mkt', name: 'Bewegungen', desc: 'Größte Gewinner und Verlierer' },
+  { code: 'HMAP', scope: 'mkt', name: 'Heatmap', desc: 'Aktien nach Börsenwert und Tagesveränderung' },
+  { code: 'EQS', scope: 'mkt', name: 'Screener', desc: 'Alle Aktien filtern und sortieren' },
+  { code: 'SIGS', scope: 'mkt', name: 'Signalmonitor', desc: 'Alle Voten auf einen Blick' },
+  { code: 'ERN', scope: 'mkt', name: 'Gewinntermine', desc: 'Kommende Quartalszahlen' },
+  { code: 'FX', scope: 'mkt', name: 'Devisen', desc: 'Kurse und Kreuzkurs-Matrix' },
+  { code: 'CMDTY', scope: 'mkt', name: 'Rohstoffe', desc: 'Gold, Silber, Öl, Gas, Kupfer' },
+  { code: 'ZINS', scope: 'mkt', name: 'Zinsen', desc: 'US-Staatsanleihen-Renditen' },
+  { code: 'KRYPTO', scope: 'mkt', name: 'Krypto', desc: 'Kryptowährungen' },
+  { code: 'TOP', scope: 'mkt', name: 'Top-News', desc: 'Neueste Schlagzeilen über alle Werte' },
+  { code: 'MON', scope: 'mkt', name: 'Watchlist', desc: 'Deine Werte mit Kurs und Votum' },
+  { code: 'ALRT', scope: 'mkt', name: 'Alarme', desc: 'Preisalarme und Signalwechsel' },
+  { code: 'HELP', scope: 'mkt', name: 'Hilfe', desc: 'Alle Funktionen und Befehle' },
+];
+const FN = Object.fromEntries(FUNCTIONS.map((f) => [f.code, f]));
+const FN_ALIAS = { HP: 'GP', CHART: 'GP', GIP: 'GP', NEWS: 'CN', N: 'CN', WL: 'MON', W: 'MON', SCREEN: 'EQS', HEAT: 'HMAP', IMAP: 'HMAP', SIG: 'VOTUM', REC: 'VOTUM', '?': 'HELP', HILFE: 'HELP', GLCO: 'CMDTY', CRYPTO: 'KRYPTO', FXC: 'FX', ALERTS: 'ALRT' };
+
+const SEC_ALIAS = {
+  DAX: '^GDAXI', MDAX: '^MDAXI', TECDAX: '^TECDAX', SX5E: '^STOXX50E', ESTX50: '^STOXX50E', STOXX: '^STOXX50E', EUROSTOXX: '^STOXX50E',
+  SPX: '^GSPC', SP500: '^GSPC', 'S&P': '^GSPC', DOW: '^DJI', INDU: '^DJI', DJIA: '^DJI', NASDAQ: '^IXIC', CCMP: '^IXIC', NDX: '^IXIC',
+  FTSE: '^FTSE', UKX: '^FTSE', NIKKEI: '^N225', NKY: '^N225', HSI: '^HSI', HANGSENG: '^HSI', VIX: '^VIX',
+  GOLD: 'GC=F', SILBER: 'SI=F', SILVER: 'SI=F', OEL: 'CL=F', ÖL: 'CL=F', WTI: 'CL=F', BRENT: 'BZ=F', GAS: 'NG=F', ERDGAS: 'NG=F', KUPFER: 'HG=F', COPPER: 'HG=F',
+  EURUSD: 'EURUSD=X', EURGBP: 'EURGBP=X', EURCHF: 'EURCHF=X', EURJPY: 'EURJPY=X', USDJPY: 'USDJPY=X', GBPUSD: 'GBPUSD=X',
+  BTC: 'BTC-USD', BITCOIN: 'BTC-USD', ETH: 'ETH-USD', ETHEREUM: 'ETH-USD', SOL: 'SOL-USD', XRP: 'XRP-USD',
+  US10Y: '^TNX', US30Y: '^TYX', US3M: '^IRX', USGG10YR: '^TNX',
+};
+
+const GROUP_CLASS = {
+  Indizes: 'INDEX',
+  'DAX-Werte': 'AKTIE',
+  'US-Werte': 'AKTIE',
+  'Rüstung & Staatsaufträge': 'AKTIE',
+  Devisen: 'DEVISE',
+  Rohstoffe: 'ROHSTOFF',
+  Anleihen: 'ZINS',
+  Krypto: 'KRYPTO',
+};
+
+const REGION = {
+  '^GDAXI': 'Europa', '^MDAXI': 'Europa', '^TECDAX': 'Europa', '^STOXX50E': 'Europa', '^FTSE': 'Europa',
+  '^GSPC': 'Amerika', '^DJI': 'Amerika', '^IXIC': 'Amerika', '^VIX': 'Amerika',
+  '^N225': 'Asien/Pazifik', '^HSI': 'Asien/Pazifik',
+};
+
+function assetClass(id, group) {
+  if (GROUP_CLASS[group]) return GROUP_CLASS[group];
+  if (id.startsWith('BIN:') || /-USD$/.test(id)) return 'KRYPTO';
+  if (id.startsWith('^')) return 'INDEX';
+  if (/=X$/.test(id)) return 'DEVISE';
+  if (/=F$/.test(id)) return 'ROHSTOFF';
+  return 'AKTIE';
+}
+
+const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+
+/** Performance & 52-Wochen-Spanne aus Tageskerzen [{t,c,h,l}] (chronologisch). */
+function perfStats(daily, price, nowMs = Date.now()) {
+  if (!Array.isArray(daily) || daily.length < 2) return {};
+  const n = daily.length;
+  const p = isNum(price) ? price : daily[n - 1].c;
+  const back = (k) => (n > k ? daily[n - 1 - k].c : null);
+  const rel = (base) => (isNum(base) && base > 0 ? p / base - 1 : null);
+  const yearStart = Date.UTC(new Date(nowMs).getUTCFullYear(), 0, 1);
+  let ytdBase = null;
+  for (let i = n - 1; i >= 0; i--) {
+    if (daily[i].t < yearStart) {
+      ytdBase = daily[i].c;
+      break;
+    }
+  }
+  const lastYear = daily.slice(-252);
+  return {
+    w1: rel(back(5)),
+    m1: rel(back(21)),
+    m3: rel(back(63)),
+    ytd: rel(ytdBase),
+    y1: rel(back(Math.min(252, n - 1))),
+    hi52: Math.max(...lastYear.map((c) => c.h)),
+    lo52: Math.min(...lastYear.map((c) => c.l)),
+  };
+}
+
+/** Auflösung einer Eingabe zu einer Universum-ID (oder null). */
+function resolveSecurity(token, ids, names = {}) {
+  if (!token) return null;
+  const t = token.toUpperCase();
+  const set = ids instanceof Set ? ids : new Set(ids);
+  if (set.has(t)) return t;
+  if (SEC_ALIAS[t] && set.has(SEC_ALIAS[t])) return SEC_ALIAS[t];
+  if (set.has(`BIN:${t}`)) return `BIN:${t}`;
+  if (set.has(`^${t}`)) return `^${t}`;
+  for (const suffix of ['.DE', '-USD', '=X', '=F']) if (set.has(t + suffix)) return t + suffix;
+  // Name enthält Suchbegriff (mindestens 3 Zeichen)
+  if (t.length >= 3) {
+    const hit = [...set].find((id) => String(names[id] || '').toUpperCase().includes(t));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function resolveFunction(token) {
+  if (!token) return null;
+  const t = token.toUpperCase();
+  if (FN[t]) return t;
+  if (FN_ALIAS[t]) return FN_ALIAS[t];
+  return null;
+}
+
+const TIMEFRAMES = ['1D', '5D', '1M', '6M', '1Y', '5Y'];
+const TF_ALIAS = { '1T': '1D', '5T': '5D', '1J': '1Y', '5J': '5Y' };
+
+/**
+ * Befehlszeile → Aktion.
+ *   "SAP.DE FA", "FA SAP.DE", "SAP", "WEI", "GP 1Y", "ADD MSFT", "DEL", "ALERT > 200",
+ *   "LAYOUT 4", "1".."4" (Fenster wählen)
+ * @returns {{type:string, ...}}
+ */
+function parseCommand(input, ids, names) {
+  const raw = String(input || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s*<?GO>?$/, '')
+    .trim();
+  if (!raw) return { type: 'none' };
+  const toks = raw.split(/\s+/);
+  const [a, ...rest] = toks;
+
+  if (/^[1-4]$/.test(raw)) return { type: 'focus', panel: Number(raw) - 1 };
+  if (a === 'LAYOUT' && /^[124]$/.test(rest[0] || '')) return { type: 'layout', n: Number(rest[0]) };
+  if (a === 'ADD' || a === 'A') return { type: 'add', target: rest.join(' ') || null };
+  if (a === 'DEL' || a === 'RM') return { type: 'del', target: rest.join(' ') || null };
+  if (a === 'ALERT') {
+    const m = /^(?:(\S+)\s+)?(>=|<=|>|<)\s*([\d.,]+)$/.exec(rest.join(' '));
+    if (!m) return { type: 'error', message: 'Format: ALERT [SYMBOL] > 200' };
+    let s = m[3];
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    const price = Number(s);
+    if (!(price > 0)) return { type: 'error', message: 'Ungültiger Preis' };
+    const target = m[1] ? resolveSecurity(m[1], ids, names) || m[1] : null;
+    return { type: 'alert', target, op: m[2].startsWith('>') ? '>=' : '<=', price };
+  }
+  if (a === 'POLL' && /^\d+$/.test(rest[0] || '')) return { type: 'poll', seconds: Number(rest[0]) };
+
+  let fn = null;
+  let tf = null;
+  const words = [];
+  for (const tok of toks) {
+    const tfv = TIMEFRAMES.includes(tok) ? tok : TF_ALIAS[tok];
+    if (tfv && !tf) {
+      tf = tfv;
+      continue;
+    }
+    const f = resolveFunction(tok);
+    if (f && !fn) {
+      fn = f;
+      continue;
+    }
+    words.push(tok);
+  }
+  let sec = null;
+  if (words.length === 1) {
+    sec = resolveSecurity(words[0], ids, names);
+  } else if (words.length > 1) {
+    // Mehrwortname ("DEUTSCHE BANK") als Ganzes, sonst als einzelner Wert ohne Rest
+    sec = resolveSecurity(words.join(' '), ids, names);
+  }
+  if (words.length && !sec) return { type: 'error', message: `Unbekannt: ${words.join(' ')}` };
+  if (tf && !fn) fn = 'GP';
+  return { type: 'go', fn, sec, tf };
+}
+
+/** Vorschläge für die Autovervollständigung. */
+function suggest(input, items, max = 9) {
+  const raw = String(input || '').trim().toUpperCase();
+  if (!raw) return [];
+  const last = raw.split(/\s+/).pop();
+  const out = [];
+  for (const f of FUNCTIONS) {
+    if (f.code.startsWith(last) || f.name.toUpperCase().startsWith(last)) {
+      out.push({ kind: 'fn', value: f.code, label: f.code, detail: `${f.name} – ${f.desc}` });
+    }
+  }
+  const secs = [];
+  for (const it of items) {
+    const id = it.id.toUpperCase();
+    const name = String(it.name || '').toUpperCase();
+    let rank = -1;
+    if (id === last || id.replace(/^\^|\.DE$|=X$|=F$|-USD$|^BIN:/g, '') === last) rank = 0;
+    else if (id.startsWith(last) || id.replace(/^\^|^BIN:/, '').startsWith(last)) rank = 1;
+    else if (name.startsWith(last)) rank = 2;
+    else if (last.length >= 3 && name.includes(last)) rank = 3;
+    if (rank >= 0) secs.push({ rank, it });
+  }
+  for (const [alias, id] of Object.entries(SEC_ALIAS)) {
+    if (alias.startsWith(last) && last.length >= 2) {
+      const it = items.find((x) => x.id === id);
+      if (it && !secs.some((s) => s.it.id === id)) secs.push({ rank: 1, it });
+    }
+  }
+  secs.sort((x, y) => x.rank - y.rank || x.it.id.localeCompare(y.it.id));
+  for (const { it } of secs) out.push({ kind: 'sec', value: it.id, label: it.id, detail: `${it.name || ''} · ${it.cls}` });
+  return out.slice(0, max);
+}
+
+/**
+ * Squarified Treemap (Bruls, Huizing, van Wijk). Eingabe: [{id, value}] (value > 0).
+ * Ausgabe: [{id, x, y, w, h}] im Rechteck (0,0,W,H).
+ */
+function squarify(items, W, H) {
+  const data = items.filter((d) => d.value > 0).sort((a, b) => b.value - a.value);
+  const total = data.reduce((s, d) => s + d.value, 0);
+  if (!data.length || !(W > 0) || !(H > 0)) return [];
+  const scale = (W * H) / total;
+  const nodes = data.map((d) => ({ id: d.id, area: d.value * scale }));
+  const out = [];
+  let x = 0;
+  let y = 0;
+  let w = W;
+  let h = H;
+  const worst = (row, side) => {
+    const s = row.reduce((a, r) => a + r.area, 0);
+    let mx = 0;
+    for (const r of row) {
+      const q = Math.max((side * side * r.area) / (s * s), (s * s) / (side * side * r.area));
+      if (q > mx) mx = q;
+    }
+    return mx;
+  };
+  const layout = (row) => {
+    const s = row.reduce((a, r) => a + r.area, 0);
+    if (w >= h) {
+      const cw = s / h;
+      let cy = y;
+      for (const r of row) {
+        const rh = r.area / cw;
+        out.push({ id: r.id, x, y: cy, w: cw, h: rh });
+        cy += rh;
+      }
+      x += cw;
+      w -= cw;
+    } else {
+      const ch = s / w;
+      let cx = x;
+      for (const r of row) {
+        const rw = r.area / ch;
+        out.push({ id: r.id, x: cx, y, w: rw, h: ch });
+        cx += rw;
+      }
+      y += ch;
+      h -= ch;
+    }
+  };
+  let row = [];
+  let i = 0;
+  while (i < nodes.length) {
+    const side = Math.min(w, h);
+    const next = [...row, nodes[i]];
+    if (!row.length || worst(next, side) <= worst(row, side)) {
+      row = next;
+      i++;
+    } else {
+      layout(row);
+      row = [];
+    }
+  }
+  if (row.length) layout(row);
+  return out;
+}
+
+/**
+ * Devisen-Kreuzkurse aus EUR-Paaren. rates: {USD, GBP, CHF, JPY} = Einheiten je 1 EUR.
+ * matrix[a][b] = Preis von 1 a in b.
+ */
+function fxMatrix(rates) {
+  const cur = ['EUR', ...Object.keys(rates).filter((k) => isNum(rates[k]) && rates[k] > 0)];
+  const perEur = { EUR: 1, ...rates };
+  const m = {};
+  for (const a of cur) {
+    m[a] = {};
+    for (const b of cur) m[a][b] = a === b ? 1 : perEur[b] / perEur[a];
+  }
+  return { currencies: cur, matrix: m };
+}
+
+/** EUR-Raten aus Devisenkursen (EURUSD=X usw., ersatzweise über USD-Paare). */
+function eurRates(quotes) {
+  const q = (id) => (quotes[id] && isNum(quotes[id].price) ? quotes[id].price : null);
+  const rates = {};
+  if (q('EURUSD=X')) rates.USD = q('EURUSD=X');
+  if (q('EURGBP=X')) rates.GBP = q('EURGBP=X');
+  else if (rates.USD && q('GBPUSD=X')) rates.GBP = rates.USD / q('GBPUSD=X');
+  if (q('EURCHF=X')) rates.CHF = q('EURCHF=X');
+  if (q('EURJPY=X')) rates.JPY = q('EURJPY=X');
+  else if (rates.USD && q('USDJPY=X')) rates.JPY = rates.USD * q('USDJPY=X');
+  return rates;
+}
+
+/** Konsens-Text zu Yahoo-recommendationMean. */
+function consensusLabel(mean) {
+  if (!isNum(mean)) return '–';
+  if (mean <= 1.5) return 'Stark kaufen';
+  if (mean <= 2.5) return 'Kaufen';
+  if (mean <= 3.5) return 'Halten';
+  if (mean <= 4.5) return 'Verkaufen';
+  return 'Stark verkaufen';
+}
+
+function daysUntil(ms, nowMs = Date.now()) {
+  return Math.ceil((ms - nowMs) / DAY);
+}
+
+module.exports = {
+  FUNCTIONS,
+  FN,
+  SEC_ALIAS,
+  REGION,
+  TIMEFRAMES,
+  assetClass,
+  perfStats,
+  resolveSecurity,
+  resolveFunction,
+  parseCommand,
+  suggest,
+  squarify,
+  fxMatrix,
+  eurRates,
+  consensusLabel,
+  daysUntil,
+};
+
+};
   window.__mtRequire = req;
 })();
 </script>
@@ -4582,6 +4852,11 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
   const twelve = require('twelvedata');
   const snapshot = require('snapshot');
   const { WebStore } = require('webstore');
+  const { analyze } = require('recommend');
+  const { scoreFundamentals, combine } = require('fundamental');
+  const { chartOverlays } = require('live');
+  const { parseSymbol } = require('symbols');
+  const pro = require('procore');
   const { el } = window.MT.fmt;
 
   window.MT.providerLabels = { yahoo: 'Börse' };
@@ -4713,6 +4988,20 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
       hub.on(ch, (p) => emit(ch, p));
     }
     hub.start();
+    if (env.snapshotOk) {
+      // Universum regelmäßig neu laden; bei neuem Datenstand Oberfläche benachrichtigen.
+      setInterval(async () => {
+        try {
+          const d = await snapshot.load();
+          if (universeCache && d.generatedAt !== universeCache.generatedAt) {
+            universeCache = null;
+            emit('universe', await buildUniverse());
+          }
+        } catch {
+          /* alter Stand bleibt */
+        }
+      }, 60000);
+    }
     window.addEventListener('pagehide', () => hub.store.flush());
     renderModeBanner();
   })();
@@ -4722,7 +5011,64 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
     return fn(hub);
   }
 
+  // ------------------------------------------------------------ Universum (alle Werte des Datensatzes)
+
+  let universeCache = null;
+
+  async function buildUniverse() {
+    if (universeCache) return universeCache;
+    if (!env.snapshotOk) {
+      universeCache = { generatedAt: null, source: null, groups: [], items: [] };
+      return universeCache;
+    }
+    const d = await snapshot.load();
+    const items = [];
+    for (const g of d.groups || []) {
+      for (const id of g.symbols) {
+        const e = d.symbols[id];
+        if (!e) continue;
+        const daily = (e.daily || []).map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v }));
+        const quote = await snapshot.fetchQuote(id);
+        let analysis = null;
+        try {
+          const tech = analyze(daily, { periodsPerYear: pro.assetClass(id, g.name) === 'KRYPTO' ? 365 : 252 });
+          analysis = combine(tech, e.fund && tech.ok ? scoreFundamentals(e.fund, tech.price) : null);
+        } catch {
+          analysis = null;
+        }
+        const intraday = ((e.tf && e.tf['1D']) || []).map((r) => r[4]);
+        items.push({
+          id,
+          group: g.name,
+          cls: pro.assetClass(id, g.name),
+          region: pro.REGION[id] || null,
+          name: quote.name || id,
+          quote,
+          fund: e.fund || null,
+          analysis,
+          perf: pro.perfStats(daily, quote.price),
+          spark: intraday.length > 1 ? intraday : daily.slice(-30).map((c) => c.c),
+          news: (e.news || []).map((n) => ({ ...n, symbol: id })),
+        });
+      }
+    }
+    universeCache = { generatedAt: d.generatedAt, source: d.source, groups: d.groups, items };
+    return universeCache;
+  }
+
+  /** Kerzen + Overlays für ein Chartfenster, unabhängig vom aktiven Chart des DataHub. */
+  async function candlesFor(id, timeframe) {
+    const spec = parseSymbol(id);
+    if (!spec) throw new Error(`Ungültiges Symbol: ${id}`);
+    const provider = spec.provider === 'binance' ? binance : spec.provider === 'demo' ? demoProvider : stocks;
+    const candles = await provider.fetchCandles(spec.symbol, timeframe);
+    return { id: spec.id, timeframe, candles, overlays: chartOverlays(candles) };
+  }
+
   window.terminal = {
+    universe: () => ready.then(buildUniverse),
+    candles: (id, tf) => ready.then(() => candlesFor(String(id), String(tf))),
+    env: () => ready.then(() => ({ ...env })),
     snapshot: () => withHub((h) => ({ ...h.snapshot(), demo: env.demo })),
     addSymbol: (input) => withHub((h) => h.addSymbol(String(input))),
     removeSymbol: (id) => withHub((h) => h.removeSymbol(String(id))),
@@ -4773,7 +5119,9 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
         env.networkOk
           ? 'Neue Daten werden automatisch nachgeladen; Krypto (BTCUSDT …) läuft in Echtzeit. '
           : 'Schnappschuss ohne laufende Aktualisierung – Live-Version unter ⚙. ',
-        el('button', { class: 'linkish', type: 'button', text: 'Alle Märkte ▸', onclick: openMarkets }),
+        document.getElementById('markets')
+          ? el('button', { class: 'linkish', type: 'button', text: 'Alle Märkte ▸', onclick: openMarkets })
+          : 'Befehl WEI, EQS oder HMAP zeigt alle Märkte.',
       );
       b.hidden = false;
       return;
@@ -4947,15 +5295,20 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
     );
   }
 
-  document.getElementById('markets-btn').addEventListener('click', openMarkets);
-  document.getElementById('markets').addEventListener('click', (e) => {
+  // Elemente der klassischen Oberfläche sind in der Profi-Oberfläche nicht vorhanden.
+  const on = (id, ev, fn) => {
+    const node = document.getElementById(id);
+    if (node) node.addEventListener(ev, fn);
+  };
+  on('markets-btn', 'click', openMarkets);
+  on('markets', 'click', (e) => {
     if (e.target.id === 'markets') e.currentTarget.hidden = true;
   });
-  document.getElementById('settings-btn').addEventListener('click', openSettings);
-  document.getElementById('help-btn').addEventListener('click', () => {
+  on('settings-btn', 'click', openSettings);
+  on('help-btn', 'click', () => {
     document.getElementById('help').classList.remove('hidden');
   });
-  document.getElementById('settings').addEventListener('click', (e) => {
+  on('settings', 'click', (e) => {
     if (e.target.id === 'settings') e.currentTarget.hidden = true;
   });
 })();
@@ -4964,88 +5317,1246 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
 <script>
 'use strict';
 
+/**
+ * Fensterfunktionen der Profi-Oberfläche. Jede Funktion rendert in ein Fenster:
+ *   render(ctx) mit ctx = { panel, item, state, go, setSec, body, tools, api, core }
+ * Werte aus Daten werden ausschließlich als Text gesetzt (fmt.el → textContent).
+ */
 (function () {
-  const { fmt, Chart } = window.MT;
+  const { fmt } = window.MT;
   const { el } = fmt;
-  const api = window.terminal;
-  const $ = (id) => document.getElementById(id);
+  const core = window.__mtRequire('procore');
+  const SVG = 'http://www.w3.org/2000/svg';
+  const DAY = 86400000;
 
-  const TF_LABELS = { '1D': '1T', '5D': '5T', '1M': '1M', '6M': '6M', '1Y': '1J', '5Y': '5J' };
-  const PROVIDER_LABEL = { yahoo: 'Yahoo', binance: 'Binance', demo: 'Demo', ...(window.MT.providerLabels || {}) };
+  const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+  const tone = (x) => (isNum(x) && x > 0 ? 'up' : isNum(x) && x < 0 ? 'down' : '');
+  const de = (x, d) => x.toFixed(d).replace('.', ',');
+  /** Bruchteil → Prozent mit Vorzeichen (0,05 → +5,00 %) */
+  const pctF = (x, d = 2) => (isNum(x) ? `${x > 0 ? '+' : x < 0 ? '−' : '±'}${de(Math.abs(x * 100), d)} %` : '–');
+  /** Prozentzahl → Prozent mit Vorzeichen (5 → +5,00 %) */
+  const pctP = (x, d = 2) => (isNum(x) ? pctF(x / 100, d) : '–');
+  const plain = (x, d = 1) => (isNum(x) ? `${de(x * 100, d)} %` : '–');
+  const ratio = (x, d = 1) => (isNum(x) ? de(x, d) : '–');
+  const money = (v, ccy) => {
+    if (!isNum(v)) return '–';
+    const s = v === 0 ? '0' : fmt.volume(Math.abs(v));
+    return `${v < 0 ? '−' : ''}${s}${ccy ? ` ${ccy}` : ''}`;
+  };
+  const date = (ms) => (isNum(ms) ? fmt.time(ms, 'date') : '–');
 
-  const NEWS_ENABLED = !(window.MT.features && window.MT.features.news === false);
-  const FLOWS_ENABLED = Boolean(window.MT.features && window.MT.features.flows);
-  if (FLOWS_ENABLED) {
-    const tabs = document.getElementById('tabs');
-    const b = document.createElement('button');
-    b.className = 'tab';
-    b.dataset.tab = 'flows';
-    b.textContent = 'FLÜSSE';
-    tabs.insertBefore(b, tabs.firstChild);
+  const SHORT = {
+    '^GDAXI': 'DAX', '^MDAXI': 'MDAX', '^TECDAX': 'TecDAX', '^STOXX50E': 'Euro Stoxx 50', '^FTSE': 'FTSE 100',
+    '^GSPC': 'S&P 500', '^DJI': 'Dow Jones', '^IXIC': 'Nasdaq Comp.', '^VIX': 'VIX', '^N225': 'Nikkei 225', '^HSI': 'Hang Seng',
+    'GC=F': 'Gold', 'SI=F': 'Silber', 'CL=F': 'Öl WTI', 'BZ=F': 'Öl Brent', 'NG=F': 'Erdgas', 'HG=F': 'Kupfer',
+    '^TNX': 'US 10 Jahre', '^TYX': 'US 30 Jahre', '^IRX': 'US 3 Monate',
+    'EURUSD=X': 'EUR/USD', 'EURGBP=X': 'EUR/GBP', 'EURCHF=X': 'EUR/CHF', 'EURJPY=X': 'EUR/JPY', 'USDJPY=X': 'USD/JPY', 'GBPUSD=X': 'GBP/USD',
+    'BTC-USD': 'Bitcoin', 'ETH-USD': 'Ether', 'SOL-USD': 'Solana', 'XRP-USD': 'XRP',
+  };
+  const shortName = (it) => SHORT[it.id] || it.name || it.id;
+
+  function quoteOf(ctx, it) {
+    return (it && ctx.state.live.get(it.id)) || (it && it.quote) || null;
   }
-  if (!NEWS_ENABLED) {
-    const b = document.querySelector('.tab[data-tab="news"]');
-    if (b) b.remove();
+
+  function sigBadge(a, big) {
+    const s = a && a.ok ? a.signal : null;
+    return el('span', {
+      class: `sig ${fmt.signalClass(s)}${big ? ' big' : ''}`,
+      text: a ? (a.ok ? fmt.signalLabel(a.signal) : 'K. A.') : '…',
+      title: a && a.ok ? `Score ${a.score}` : undefined,
+    });
   }
 
-  const state = {
-    watch: [],
-    entries: new Map(),
-    alerts: [],
-    signalLog: [],
-    settings: {},
-    streams: {},
-    timeframes: [],
-    activeId: null,
-    timeframe: '6M',
-    tab: NEWS_ENABLED ? 'news' : 'alerts',
-    news: { id: null, items: [], loading: false, error: null },
-    lastPrice: new Map(),
-    demo: false,
-    history: [],
-    historyIdx: -1,
-    loadingChart: false,
-    chartError: null,
+  function spark(values, w = 90, h = 18) {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('width', String(w));
+    svg.setAttribute('height', String(h));
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.setAttribute('aria-hidden', 'true');
+    const v = (values || []).filter(isNum);
+    if (v.length < 2) return svg;
+    const lo = Math.min(...v);
+    const hi = Math.max(...v);
+    const span = hi - lo || 1;
+    const pts = v.map((x, i) => `${((i / (v.length - 1)) * (w - 2) + 1).toFixed(1)},${(h - 1 - ((x - lo) / span) * (h - 2)).toFixed(1)}`);
+    const line = document.createElementNS(SVG, 'polyline');
+    line.setAttribute('points', pts.join(' '));
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', v[v.length - 1] >= v[0] ? '#2fd47c' : '#ff5f52');
+    line.setAttribute('stroke-width', '1.3');
+    svg.append(line);
+    return svg;
+  }
+
+  function kv(pairs) {
+    return el(
+      'div',
+      { class: 'kv' },
+      pairs
+        .filter(Boolean)
+        .map(([k, v, cls]) => el('div', { class: 'r' }, el('span', { text: k }), el('span', { class: cls || '', text: v }))),
+    );
+  }
+
+  const head = (text) => el('div', { class: 'h', text });
+  const empty = (text) => el('div', { class: 'empty', text });
+
+  /**
+   * Sortierbare Tabelle. cols: [{k, label, num, sort:(r)=>v, cell:(r)=>string|Node, cls:(r)=>string}]
+   * Sortierzustand je Fenster und Funktion in panel.ui.
+   */
+  function table(ctx, { id, cols, rows, onRow, selected, groupBy, median, defaultSort, defaultDir = -1 }) {
+    const ui = (ctx.panel.ui[id] = ctx.panel.ui[id] || { sort: defaultSort || null, dir: defaultDir });
+    let list = [...rows];
+    const col = cols.find((c) => c.k === ui.sort);
+    if (col && col.sort) {
+      list.sort((a, b) => {
+        const x = col.sort(a);
+        const y = col.sort(b);
+        const xa = x === null || x === undefined || (typeof x === 'number' && !Number.isFinite(x));
+        const ya = y === null || y === undefined || (typeof y === 'number' && !Number.isFinite(y));
+        if (xa && ya) return 0;
+        if (xa) return 1; // Lücken immer ans Ende
+        if (ya) return -1;
+        return (typeof x === 'string' ? x.localeCompare(y) : x - y) * ui.dir;
+      });
+    }
+    const thead = el(
+      'tr',
+      null,
+      cols.map((c) =>
+        el('th', {
+          class: `${c.num ? 'num' : ''} ${c.sort ? 'sort' : ''} ${ui.sort === c.k ? `sorted ${ui.dir > 0 ? 'asc' : ''}` : ''}`,
+          text: c.label,
+          onclick: c.sort
+            ? () => {
+                if (ui.sort === c.k) ui.dir = -ui.dir;
+                else {
+                  ui.sort = c.k;
+                  ui.dir = c.num ? -1 : 1;
+                }
+                ctx.rerender();
+              }
+            : undefined,
+        }),
+      ),
+    );
+    const body = [];
+    let lastGroup = null;
+    for (const r of list) {
+      if (groupBy && !col) {
+        const g = groupBy(r);
+        if (g !== lastGroup) {
+          body.push(el('tr', { class: 'grp' }, el('td', { colspan: String(cols.length), text: g.toUpperCase() })));
+          lastGroup = g;
+        }
+      }
+      body.push(
+        el(
+          'tr',
+          {
+            class: `row ${selected && selected === r.id ? 'sel' : ''}`,
+            onclick: onRow ? () => onRow(r) : undefined,
+          },
+          cols.map((c) => {
+            const v = c.cell(r);
+            return el('td', { class: `${c.num ? 'num' : ''} ${c.cls ? c.cls(r) : ''}` }, v instanceof Node ? v : String(v));
+          }),
+        ),
+      );
+    }
+    if (median) body.push(median);
+    return el('table', { class: 't' }, el('thead', null, thead), el('tbody', null, body));
+  }
+
+  // Häufige Spalten
+  const C = {
+    sym: { k: 'sym', label: 'WERT', sort: (r) => r.id, cell: (r) => r.id.replace(/^BIN:/, ''), cls: () => 'sym' },
+    name: (ctx) => ({ k: 'name', label: 'NAME', sort: (r) => shortName(r), cell: (r) => shortName(r), cls: () => 'name' }),
+    price: (ctx) => ({ k: 'px', label: 'KURS', num: true, sort: (r) => (quoteOf(ctx, r) || {}).price, cell: (r) => fmt.price((quoteOf(ctx, r) || {}).price), cls: () => 'white' }),
+    chg: (ctx) => ({ k: 'chg', label: 'Δ', num: true, sort: (r) => (quoteOf(ctx, r) || {}).change, cell: (r) => { const q = quoteOf(ctx, r) || {}; return isNum(q.change) ? fmt.signed(q.change, fmt.priceDecimals(q.price || 1)) : '–'; }, cls: (r) => tone((quoteOf(ctx, r) || {}).change) }),
+    chgPct: (ctx) => ({ k: 'chgp', label: 'Δ %', num: true, sort: (r) => (quoteOf(ctx, r) || {}).changePct, cell: (r) => pctP((quoteOf(ctx, r) || {}).changePct), cls: (r) => tone((quoteOf(ctx, r) || {}).changePct) }),
+    m1: { k: 'm1', label: '1M', num: true, sort: (r) => r.perf && r.perf.m1, cell: (r) => pctF(r.perf && r.perf.m1, 1), cls: (r) => tone(r.perf && r.perf.m1) },
+    ytd: { k: 'ytd', label: 'YTD', num: true, sort: (r) => r.perf && r.perf.ytd, cell: (r) => pctF(r.perf && r.perf.ytd, 1), cls: (r) => tone(r.perf && r.perf.ytd) },
+    votum: { k: 'vot', label: 'VOTUM', sort: (r) => (r.analysis && r.analysis.ok ? r.analysis.score : null), cell: (r) => sigBadge(r.analysis) },
+    score: { k: 'score', label: 'SCORE', num: true, sort: (r) => (r.analysis && r.analysis.ok ? r.analysis.score : null), cell: (r) => (r.analysis && r.analysis.ok ? fmt.signed(r.analysis.score, 0) : '–'), cls: (r) => tone(r.analysis && r.analysis.score) },
+    spark: { k: 'sp', label: 'VERLAUF', cell: (r) => spark(r.spark) },
   };
 
-  const chart = new Chart($('chart'));
-  const chartStatus = el('div', { class: 'chart-status hidden' });
-  $('chart').append(chartStatus);
+  const onRowSec = (ctx) => (r) => ctx.setSec(r.id);
 
-  // ================================================================ Hilfen
+  // ================================================================ Wert-Funktionen
 
-  function toast(title, body, kind = '') {
-    const t = el('div', { class: `toast ${kind}` }, el('div', { class: 'toast-title', text: title }), body ? el('div', { text: body }) : null);
+  function secHeader(ctx, it) {
+    const q = quoteOf(ctx, it) || {};
+    const ms = q.marketState;
+    return el(
+      'div',
+      { class: 'sec-head' },
+      el(
+        'div',
+        { class: 'nm' },
+        el(
+          'div',
+          null,
+          el('span', { class: 'id', text: it.id.replace(/^BIN:/, '') }),
+          el('span', { class: 'tag', text: it.cls }),
+          ms ? el('span', { class: `tag ${ms === 'OPEN' ? 'open' : 'closed'}`, text: { OPEN: 'OFFEN', CLOSED: 'GESCHL.', PRE: 'VORBÖRSE', POST: 'NACHBÖRSE' }[ms] || ms }) : null,
+        ),
+        el('span', { class: 'full', text: `${it.name || ''}${q.exchange ? ` · ${q.exchange}` : ''}` }),
+      ),
+      el(
+        'div',
+        null,
+        el('div', { class: 'px' }, fmt.price(q.price), el('span', { class: 'muted', text: ` ${q.currency || ''}` })),
+        el('div', { class: tone(q.change), text: `${isNum(q.change) ? fmt.signed(q.change, fmt.priceDecimals(q.price || 1)) : '–'}  ${pctP(q.changePct)}` }),
+      ),
+      el('div', { style: 'margin-left:auto;text-align:right' }, sigBadge(it.analysis, true), el('div', { class: 'muted', text: q.time ? `Stand ${fmt.time(q.time, 'dateTime')}` : '' })),
+    );
+  }
+
+  const F = {};
+
+  F.DES = (ctx) => {
+    const it = ctx.item;
+    const q = quoteOf(ctx, it) || {};
+    const f = it.fund || {};
+    const p = it.perf || {};
+    const out = [secHeader(ctx, it)];
+    out.push(
+      el(
+        'div',
+        { class: 'perf' },
+        [
+          ['TAG', isNum(q.changePct) ? q.changePct / 100 : null],
+          ['1W', p.w1],
+          ['1M', p.m1],
+          ['3M', p.m3],
+          ['YTD', p.ytd],
+          ['1J', p.y1],
+        ].map(([k, v]) => el('div', null, el('b', { text: k }), el('span', { class: tone(v), text: pctF(v, 1) }))),
+      ),
+    );
+    if (isNum(p.lo52) && isNum(p.hi52) && p.hi52 > p.lo52 && isNum(q.price)) {
+      const pos = (x) => `${Math.min(100, Math.max(0, ((x - p.lo52) / (p.hi52 - p.lo52)) * 100))}%`;
+      const tgt = f.analyst && isNum(f.analyst.target) ? f.analyst.target : null;
+      out.push(head('52-WOCHEN-SPANNE'));
+      out.push(
+        el(
+          'div',
+          { class: 'range' },
+          el('i', { style: `left:${pos(q.price)}`, title: 'Aktueller Kurs' }),
+          tgt ? el('i', { class: 'tgt', style: `left:${pos(tgt)}`, title: 'Analysten-Kursziel' }) : null,
+        ),
+      );
+      out.push(
+        el(
+          'div',
+          { class: 'range-l' },
+          el('span', { text: `Tief ${fmt.price(p.lo52)}` }),
+          el('span', { text: tgt ? `▮ Kurs · ▮ Kursziel ${fmt.price(tgt)}` : '▮ Kurs' }),
+          el('span', { text: `Hoch ${fmt.price(p.hi52)}` }),
+        ),
+      );
+    }
+    out.push(head('KENNZAHLEN'));
+    const v = f.val || {};
+    const prof = f.profile || {};
+    out.push(
+      kv([
+        ['Tageshoch', fmt.price(q.high)],
+        ['Tagestief', fmt.price(q.low)],
+        ['Vortag', fmt.price(q.prevClose)],
+        ['Volumen', fmt.volume(q.volume)],
+        isNum(v.marketCap) && ['Marktkap.', money(v.marketCap, (f.fin && f.fin.currency) || q.currency)],
+        isNum(v.trailingPE) && ['KGV', ratio(v.trailingPE)],
+        isNum(v.forwardPE) && ['KGV erwartet', ratio(v.forwardPE)],
+        isNum(v.dividendYield) && ['Dividendenrendite', plain(v.dividendYield, 2)],
+        isNum(v.beta) && ['Beta', ratio(v.beta, 2)],
+        it.analysis && it.analysis.ok && ['Votum-Score', fmt.signed(it.analysis.score, 0), tone(it.analysis.score)],
+        isNum(f.earningsDate) && ['Nächste Zahlen', date(f.earningsDate)],
+        prof.sector && ['Sektor', prof.sector],
+        prof.industry && ['Branche', prof.industry],
+        prof.country && ['Land', prof.country],
+        isNum(prof.employees) && ['Mitarbeiter', prof.employees.toLocaleString('de-DE')],
+      ]),
+    );
+    if (prof.summary) {
+      out.push(head('GESCHÄFTSMODELL'));
+      out.push(el('div', { class: 'para', text: prof.summary }));
+    }
+    return out;
+  };
+
+  F.GP = (ctx) => {
+    const it = ctx.item;
+    const panel = ctx.panel;
+    const tf = panel.tf || '6M';
+    const key = `${it.id}|${tf}`;
+    ctx.tools(
+      core.TIMEFRAMES.map((t) =>
+        el('button', {
+          class: `chip ${t === tf ? 'on' : ''}`,
+          text: { '1D': '1T', '5D': '5T', '1M': '1M', '6M': '6M', '1Y': '1J', '5Y': '5J' }[t],
+          onclick: () => {
+            panel.tf = t;
+            ctx.rerender();
+          },
+        }),
+      ),
+      el('span', { class: 'muted', style: 'margin-left:auto', text: 'Wischen · 2 Finger Zoom · Doppeltipp Reset' }),
+    );
+    if (!panel.gpBox) {
+      panel.gpBox = el('div', { class: 'cv' });
+      panel.gpChart = null;
+    }
+    const wrap = el('div', { class: 'gp' }, panel.gpBox);
+    if (!panel.gpChart) panel.gpChart = new window.MT.Chart(panel.gpBox);
+    if (panel.gpKey !== key) {
+      panel.gpKey = key;
+      panel.gpChart.setData(null);
+      ctx.api
+        .candles(it.id, tf)
+        .then((payload) => {
+          if (panel.gpKey === key) panel.gpChart.setData(payload);
+        })
+        .catch((err) => {
+          if (panel.gpKey === key) ctx.status(`Chart ${it.id}: ${err.message}`);
+        });
+    }
+    // Größe nach dem Einhängen neu messen
+    requestAnimationFrame(() => panel.gpChart && panel.gpChart.resize());
+    return [wrap];
+  };
+
+  function factorRows(list) {
+    return list.map((f) => {
+      const w = Math.abs(f.score) * 50;
+      return el(
+        'div',
+        { class: 'fx' },
+        el('div', { class: 'l' }, f.label, el('small', { text: `Gewicht ${Math.round(f.weight * 100)} %` })),
+        el('div', { class: 'n', text: f.note }),
+        el(
+          'div',
+          null,
+          el('div', { class: 'bar' }, el('i', { style: `left:${f.score >= 0 ? 50 : 50 - w}%;width:${w}%;background:${f.score >= 0 ? 'var(--up)' : 'var(--down)'}` })),
+          el('div', { class: `num ${tone(f.score)}`, text: fmt.signed(f.score * 100, 0) }),
+        ),
+      );
+    });
+  }
+
+  F.VOTUM = (ctx) => {
+    const it = ctx.item;
+    const a = it.analysis;
+    if (!a) return [secHeader(ctx, it), empty('Für diesen Wert liegt keine Analyse vor.')];
+    if (!a.ok) return [secHeader(ctx, it), empty(a.reason || 'Keine Analyse möglich')];
+    const out = [
+      el(
+        'div',
+        { class: 'vt' },
+        sigBadge(a, true),
+        el('span', { class: `sc ${tone(a.score)}`, text: `${fmt.signed(a.score, 0)} / 100` }),
+        el('span', { class: 'muted', text: `Übereinstimmung ${a.confidence} %` }),
+        a.fundamental
+          ? el('span', { class: 'muted' }, 'Technik ', el('b', { class: tone(a.techScore), text: fmt.signed(a.techScore, 0) }), ' · Fundamental ', el('b', { class: tone(a.fundamental.score), text: fmt.signed(a.fundamental.score, 0) }))
+          : null,
+      ),
+      el('div', { class: 'gauge' }, el('i', { style: `left:${(a.score + 100) / 2}%` })),
+      el('div', { class: 'range-l' }, el('span', { text: 'STARK VERK.' }), el('span', { text: 'HALTEN' }), el('span', { text: 'STARK KAUFEN' })),
+      head(a.fundamental ? 'TECHNIK (50 %)' : 'TECHNIK'),
+      ...factorRows(a.factors),
+    ];
+    if (a.fundamental) out.push(head('FUNDAMENTAL & FLÜSSE (50 %)'), ...factorRows(a.fundamental.factors));
+    const lv = a.levels;
+    const ind = a.indicators;
+    out.push(
+      head(`MARKEN (${lv.bias === 'long' ? 'Long' : 'Short'}, ATR-basiert)`),
+      kv([
+        ['Stop (2×ATR)', fmt.price(lv.stop)],
+        ['Ziel (3×ATR)', fmt.price(lv.target)],
+        ['Unterstützung 20T', fmt.price(lv.support)],
+        ['Widerstand 20T', fmt.price(lv.resistance)],
+        ['RSI 14', isNum(ind.rsi14) ? de(ind.rsi14, 1) : '–'],
+        ['Volatilität p. a.', isNum(ind.volatility) ? `${de(ind.volatility, 1)} %` : '–'],
+        ['SMA 50', fmt.price(ind.sma50)],
+        ['SMA 200', fmt.price(ind.sma200)],
+      ]),
+      el('div', { class: 'para muted', text: 'Regelbasierte Analyse aus Kursdaten und öffentlichen Unternehmensdaten – keine Anlageberatung.' }),
+    );
+    return out;
+  };
+
+  F.FA = (ctx) => {
+    const it = ctx.item;
+    const f = it.fund;
+    if (!f || (!f.fin && !f.val)) return [secHeader(ctx, it), empty('Keine Finanzdaten – nur für Aktien verfügbar.')];
+    const fi = f.fin || {};
+    const v = f.val || {};
+    const ccy = fi.currency || '';
+    const fcfm = isNum(fi.fcf) && isNum(fi.revenue) && fi.revenue > 0 ? fi.fcf / fi.revenue : null;
+    const net = isNum(fi.cash) && isNum(fi.debt) ? fi.cash - fi.debt : null;
+    return [
+      secHeader(ctx, it),
+      head(`ERFOLG (letzte 12 Monate${ccy ? `, ${ccy}` : ''})`),
+      kv([
+        ['Umsatz', money(fi.revenue)],
+        ['Umsatzwachstum', pctF(fi.revenueGrowth, 1), tone(fi.revenueGrowth)],
+        ['Gewinnwachstum', pctF(fi.earningsGrowth, 1), tone(fi.earningsGrowth)],
+        ['Bruttomarge', plain(fi.grossMargin)],
+        ['Operative Marge', plain(fi.opMargin)],
+        ['Nettomarge', plain(fi.profitMargin)],
+        ['Eigenkapitalrendite', plain(fi.roe)],
+      ]),
+      head('CASHFLOW & BILANZ'),
+      kv([
+        ['Operativer Cashflow', money(fi.ocf), tone(fi.ocf)],
+        ['Free Cashflow', money(fi.fcf), tone(fi.fcf)],
+        ['FCF-Marge', plain(fcfm), tone(fcfm)],
+        ['Liquide Mittel', money(fi.cash)],
+        ['Schulden', money(fi.debt)],
+        ['Nettoliquidität', money(net), tone(net)],
+        ['Schulden/Eigenkapital', isNum(fi.dte) ? `${ratio(fi.dte / 100, 2)}×` : '–'],
+      ]),
+      head('BEWERTUNG'),
+      kv([
+        ['Marktkapitalisierung', money(v.marketCap)],
+        ['KGV', ratio(v.trailingPE)],
+        ['KGV erwartet', ratio(v.forwardPE)],
+        ['PEG', ratio(v.peg, 2)],
+        ['Kurs/Buchwert', ratio(v.priceToBook, 2)],
+        ['Dividendenrendite', plain(v.dividendYield, 2)],
+        ['Beta', ratio(v.beta, 2)],
+      ]),
+      el('div', { class: 'para muted', text: `Quelle: ${(f.sources || []).join(', ')} · Stand ${fmt.time(f.asOf, 'dateTime')}` }),
+    ];
+  };
+
+  F.ANR = (ctx) => {
+    const it = ctx.item;
+    const a = it.fund && it.fund.analyst;
+    if (!a) return [secHeader(ctx, it), empty('Keine Analystendaten für diesen Wert.')];
+    const q = quoteOf(ctx, it) || {};
+    const up = (t) => (isNum(t) && isNum(q.price) && q.price > 0 ? t / q.price - 1 : null);
+    const out = [
+      secHeader(ctx, it),
+      el(
+        'div',
+        { class: 'vt' },
+        el('span', { class: 'sc white', text: core.consensusLabel(a.mean).toUpperCase() }),
+        el('span', { class: 'muted', text: `Ø ${ratio(a.mean, 2)} auf der Skala 1 (stark kaufen) bis 5 (verkaufen) · ${a.count} Analysten` }),
+      ),
+    ];
+    const v = a.votes;
+    if (v) {
+      const seg = (n, cls, label) => (n ? el('div', { class: cls, style: `flex:${n}`, title: `${label}: ${n}`, text: String(n) }) : null);
+      out.push(
+        head('EMPFEHLUNGEN DIESEN MONAT'),
+        el('div', { class: 'votes' }, seg(v.strongBuy, 'v-sb', 'Stark kaufen'), seg(v.buy, 'v-b', 'Kaufen'), seg(v.hold, 'v-h', 'Halten'), seg(v.sell, 'v-s', 'Verkaufen'), seg(v.strongSell, 'v-ss', 'Stark verkaufen')),
+        el('div', { class: 'range-l', text: `Stark kaufen ${v.strongBuy} · Kaufen ${v.buy} · Halten ${v.hold} · Verkaufen ${v.sell} · Stark verkaufen ${v.strongSell}` }),
+      );
+    }
+    if (isNum(a.targetLow) && isNum(a.targetHigh) && a.targetHigh > a.targetLow) {
+      const lo = Math.min(a.targetLow, q.price || a.targetLow);
+      const hi = Math.max(a.targetHigh, q.price || a.targetHigh);
+      const pos = (x) => `${((x - lo) / (hi - lo)) * 100}%`;
+      out.push(
+        head('KURSZIELE'),
+        el('div', { class: 'range' }, isNum(q.price) ? el('i', { style: `left:${pos(q.price)}`, title: 'Kurs' }) : null, isNum(a.target) ? el('i', { class: 'tgt', style: `left:${pos(a.target)}`, title: 'Kursziel Ø' }) : null),
+        el('div', { class: 'range-l' }, el('span', { text: fmt.price(lo) }), el('span', { text: '▮ Kurs (weiß) · ▮ Kursziel Ø (blau)' }), el('span', { text: fmt.price(hi) })),
+      );
+    }
+    out.push(
+      kv([
+        ['Kursziel Tief', `${fmt.price(a.targetLow)} (${pctF(up(a.targetLow), 1)})`, tone(up(a.targetLow))],
+        ['Kursziel Ø', `${fmt.price(a.target)} (${pctF(up(a.target), 1)})`, tone(up(a.target))],
+        ['Kursziel Hoch', `${fmt.price(a.targetHigh)} (${pctF(up(a.targetHigh), 1)})`, tone(up(a.targetHigh))],
+        ['Aktueller Kurs', fmt.price(q.price)],
+      ]),
+    );
+    return out;
+  };
+
+  F.INS = (ctx) => {
+    const it = ctx.item;
+    const ins = it.fund && it.fund.insider;
+    if (!ins) return [secHeader(ctx, it), empty('Keine Insider-Meldungen verfügbar (für US-Werte über die SEC, sonst lückenhaft).')];
+    return [
+      secHeader(ctx, it),
+      kv([
+        ['Käufe am Markt', `${ins.buys} · ${money(ins.buyValue)}`, ins.buys ? 'up' : ''],
+        ['Verkäufe am Markt', `${ins.sells} · ${money(ins.sellValue)}`, ins.sells ? 'down' : ''],
+        ['Zeitraum', '6 Monate'],
+        ['Quelle', ins.source],
+      ]),
+      ins.tx.length
+        ? table(ctx, {
+            id: 'INS',
+            defaultSort: 'd',
+            rows: ins.tx.map((t, i) => ({ ...t, id: `t${i}` })),
+            cols: [
+              { k: 'd', label: 'DATUM', sort: (r) => r.date, cell: (r) => date(r.date) },
+              { k: 'n', label: 'NAME', sort: (r) => r.name, cell: (r) => r.name, cls: () => 'white' },
+              { k: 'r', label: 'FUNKTION', cell: (r) => r.role || '', cls: () => 'name' },
+              { k: 'a', label: 'ART', sort: (r) => r.code, cell: (r) => (r.code === 'P' ? 'KAUF' : 'VERKAUF'), cls: (r) => (r.code === 'P' ? 'up' : 'down') },
+              { k: 's', label: 'STÜCK', num: true, sort: (r) => r.shares, cell: (r) => (isNum(r.shares) ? r.shares.toLocaleString('de-DE') : '–') },
+              { k: 'p', label: 'KURS', num: true, sort: (r) => r.price, cell: (r) => fmt.price(r.price) },
+              { k: 'v', label: 'WERT', num: true, sort: (r) => r.value, cell: (r) => money(r.value) },
+            ],
+          })
+        : empty('Keine Käufe oder Verkäufe am offenen Markt gemeldet.'),
+    ];
+  };
+
+  F.GOV = (ctx) => {
+    const it = ctx.item;
+    const g = it.fund && it.fund.gov;
+    if (!g) return [secHeader(ctx, it), empty('Für diesen Wert werden keine US-Staatsaufträge erfasst.')];
+    const growth = g.prior12m > 0 ? g.total12m / g.prior12m - 1 : null;
+    const max = Math.max(g.total12m, g.prior12m, 1);
+    const bar = (label, v, color) =>
+      el(
+        'div',
+        { class: 'fx' },
+        el('div', { class: 'l', text: label }),
+        el('div', null, el('div', { style: `height:12px;width:${(v / max) * 100}%;background:${color}` })),
+        el('div', { class: 'num white', text: money(v, 'USD') }),
+      );
+    const rev = it.fund.fin && it.fund.fin.revenue;
+    return [
+      secHeader(ctx, it),
+      head('US-REGIERUNGSAUFTRÄGE (USAspending.gov)'),
+      bar('Letzte 12 Monate', g.total12m, 'var(--amber)'),
+      bar('12 Monate davor', g.prior12m, '#5a6470'),
+      kv([
+        ['Veränderung', pctF(growth, 0), tone(growth)],
+        isNum(rev) && rev > 0 && ['Anteil am Umsatz (ca.)', plain(g.total12m / rev)],
+        ['Empfänger-Suche', g.terms.join(', ')],
+      ]),
+      head('GRÖSSTE AUFTRÄGE MIT ZAHLUNGEN IN DEN LETZTEN 12 MONATEN · Betrag = Gesamtvolumen · antippen öffnet den Auftrag'),
+      g.top.length
+        ? table(ctx, {
+            id: 'GOV',
+            defaultSort: 'a',
+            rows: g.top.map((t, i) => ({ ...t, id: `g${i}` })),
+            onRow: (r) => r.url && ctx.api.openExternal(r.url),
+            cols: [
+              { k: 'a', label: 'BETRAG', num: true, sort: (r) => r.amount, cell: (r) => money(r.amount, 'USD'), cls: () => 'white' },
+              { k: 'g', label: 'BEHÖRDE', sort: (r) => r.agency, cell: (r) => r.agency },
+              { k: 'd', label: 'START', sort: (r) => r.date, cell: (r) => date(r.date) },
+              { k: 'r', label: 'EMPFÄNGER', cell: (r) => r.recipient, cls: () => 'name' },
+              { k: 'x', label: 'GEGENSTAND', cell: (r) => r.desc, cls: () => 'name' },
+            ],
+          })
+        : empty('Keine Aufträge in den letzten 12 Monaten gefunden.'),
+    ];
+  };
+
+  F.DEAL = (ctx) => {
+    const it = ctx.item;
+    const d = it.fund && it.fund.deals;
+    if (!d) return [secHeader(ctx, it), empty('Pflichtmeldungen zu Verträgen gibt es nur für US-Firmen (SEC 8-K).')];
+    if (!d.length) return [secHeader(ctx, it), empty('Keine Meldungen zu Verträgen, Übernahmen oder Finanzierungen in den letzten 12 Monaten.')];
+    return [
+      secHeader(ctx, it),
+      head('WESENTLICHE VERTRÄGE, DEALS & ÜBERNAHMEN (SEC 8-K) · antippen öffnet die Meldung'),
+      ...d.map((x) =>
+        el('div', { class: 'li', onclick: () => ctx.api.openExternal(x.url) }, el('div', { class: 'ttl', text: x.label }), el('div', { class: 'meta', text: `${date(x.date)} · Form 8-K` })),
+      ),
+    ];
+  };
+
+  F.RV = (ctx) => {
+    const it = ctx.item;
+    if (it.cls !== 'AKTIE') return [secHeader(ctx, it), empty('Peer-Vergleich gibt es für Aktien.')];
+    const all = ctx.state.u.items.filter((x) => x.cls === 'AKTIE');
+    const sector = it.fund && it.fund.profile && it.fund.profile.sector;
+    let peers = sector ? all.filter((x) => x.fund && x.fund.profile && x.fund.profile.sector === sector) : [];
+    let basis = `Sektor ${sector}`;
+    if (peers.length < 4) {
+      peers = all.filter((x) => x.group === it.group);
+      basis = `Gruppe ${it.group}`;
+    }
+    const val = (r, path) => path.split('.').reduce((o, k) => (o ? o[k] : undefined), r.fund || {});
+    const fcfm = (r) => {
+      const fi = (r.fund && r.fund.fin) || {};
+      return isNum(fi.fcf) && isNum(fi.revenue) && fi.revenue > 0 ? fi.fcf / fi.revenue : null;
+    };
+    const upside = (r) => {
+      const a = r.fund && r.fund.analyst;
+      const q = quoteOf(ctx, r) || {};
+      return a && isNum(a.target) && isNum(q.price) && q.price > 0 ? a.target / q.price - 1 : null;
+    };
+    const metrics = [
+      { k: 'pe', label: 'KGV E', get: (r) => val(r, 'val.forwardPE'), show: (x) => ratio(x), num: true },
+      { k: 'rg', label: 'UMSATZ Δ', get: (r) => val(r, 'fin.revenueGrowth'), show: (x) => pctF(x, 1), tone: true },
+      { k: 'om', label: 'OP. MARGE', get: (r) => val(r, 'fin.opMargin'), show: (x) => plain(x) },
+      { k: 'fc', label: 'FCF-MARGE', get: fcfm, show: (x) => plain(x) },
+      { k: 'up', label: 'POTENZIAL', get: upside, show: (x) => pctF(x, 1), tone: true },
+    ];
+    const median = (vals) => {
+      const v = vals.filter(isNum).sort((a, b) => a - b);
+      if (!v.length) return null;
+      const m = Math.floor(v.length / 2);
+      return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+    };
+    const cols = [
+      C.sym,
+      C.name(ctx),
+      C.chgPct(ctx),
+      C.ytd,
+      C.votum,
+      ...metrics.map((m) => ({ k: m.k, label: m.label, num: true, sort: m.get, cell: (r) => m.show(m.get(r)), cls: (r) => (m.tone ? tone(m.get(r)) : '') })),
+    ];
+    const medRow = el(
+      'tr',
+      { class: 'med' },
+      el('td', { text: 'MEDIAN' }),
+      el('td', { text: `${peers.length} Werte` }),
+      el('td', { class: 'num', text: pctP(median(peers.map((r) => (quoteOf(ctx, r) || {}).changePct))) }),
+      el('td', { class: 'num', text: pctF(median(peers.map((r) => r.perf && r.perf.ytd)), 1) }),
+      el('td', { text: '' }),
+      ...metrics.map((m) => el('td', { class: 'num', text: m.show(median(peers.map(m.get))) })),
+    );
+    return [
+      secHeader(ctx, it),
+      head(`VERGLEICH · ${basis}`),
+      table(ctx, { id: 'RV', defaultSort: 'pe', defaultDir: 1, rows: peers, cols, selected: it.id, onRow: onRowSec(ctx), median: medRow }),
+    ];
+  };
+
+  function newsList(ctx, items, showSym) {
+    if (!items.length) return [empty('Keine Nachrichten.')];
+    return items.map((n) =>
+      el(
+        'div',
+        { class: 'li', onclick: () => ctx.api.openExternal(n.link) },
+        el('div', { class: 'ttl', text: n.title }),
+        el(
+          'div',
+          { class: 'meta' },
+          showSym ? el('b', { text: `${n.symbol} ` }) : null,
+          `${n.source || ''}${n.time ? ` · ${fmt.time(n.time, 'dateTime')}` : ''}`,
+        ),
+      ),
+    );
+  }
+
+  F.CN = (ctx) => [secHeader(ctx, ctx.item), head('NACHRICHTEN · antippen öffnet den Artikel'), ...newsList(ctx, ctx.item.news || [], false)];
+
+  // ================================================================ Markt-Funktionen
+
+  const byCls = (ctx, cls) => ctx.state.u.items.filter((x) => x.cls === cls);
+
+  F.WEI = (ctx) => {
+    const rows = byCls(ctx, 'INDEX');
+    const order = ['Europa', 'Amerika', 'Asien/Pazifik'];
+    rows.sort((a, b) => order.indexOf(a.region) - order.indexOf(b.region));
+    return [
+      table(ctx, {
+        id: 'WEI',
+        rows,
+        groupBy: (r) => r.region || 'Weitere',
+        selected: ctx.state.sec,
+        onRow: onRowSec(ctx),
+        cols: [C.sym, C.name(ctx), C.price(ctx), C.chg(ctx), C.chgPct(ctx), C.m1, C.ytd, C.spark, C.votum],
+      }),
+    ];
+  };
+
+  F.MOV = (ctx) => {
+    const st = byCls(ctx, 'AKTIE').filter((r) => isNum((quoteOf(ctx, r) || {}).changePct));
+    st.sort((a, b) => quoteOf(ctx, b).changePct - quoteOf(ctx, a).changePct);
+    const cols = [C.sym, C.name(ctx), C.price(ctx), C.chgPct(ctx), { k: 'vol', label: 'VOLUMEN', num: true, cell: (r) => fmt.volume((quoteOf(ctx, r) || {}).volume) }, C.votum];
+    const n = Math.min(10, Math.floor(st.length / 2));
+    return [
+      head('GEWINNER (TAG)'),
+      table(ctx, { id: 'MOVU', rows: st.slice(0, n), cols, selected: ctx.state.sec, onRow: onRowSec(ctx) }),
+      head('VERLIERER (TAG)'),
+      table(ctx, { id: 'MOVD', rows: st.slice(-n).reverse(), cols, selected: ctx.state.sec, onRow: onRowSec(ctx) }),
+    ];
+  };
+
+  const HM_GROUPS = [
+    ['Alle', null],
+    ['DAX', 'DAX-Werte'],
+    ['US', 'US-Werte'],
+    ['Rüstung', 'Rüstung & Staatsaufträge'],
+  ];
+
+  function heatColor(v, scale) {
+    if (!isNum(v)) return '#2a3038';
+    const t = Math.max(-1, Math.min(1, v / scale));
+    const mix = (a, b, k) => Math.round(a + (b - a) * k);
+    const grey = [58, 64, 72];
+    const end = t >= 0 ? [22, 150, 82] : [196, 44, 36];
+    const k = Math.abs(t);
+    return `rgb(${mix(grey[0], end[0], k)},${mix(grey[1], end[1], k)},${mix(grey[2], end[2], k)})`;
+  }
+
+  F.HMAP = (ctx) => {
+    const panel = ctx.panel;
+    const ui = (panel.ui.HMAP = panel.ui.HMAP || { group: null, metric: 'day' });
+    ctx.tools(
+      ...HM_GROUPS.map(([label, g]) => el('button', { class: `chip ${ui.group === g ? 'on' : ''}`, text: label, onclick: () => ((ui.group = g), ctx.rerender()) })),
+      el('span', { class: 'muted', text: '·' }),
+      ...[
+        ['Tag', 'day'],
+        ['1M', 'm1'],
+        ['YTD', 'ytd'],
+      ].map(([label, m]) => el('button', { class: `chip ${ui.metric === m ? 'on' : ''}`, text: label, onclick: () => ((ui.metric = m), ctx.rerender()) })),
+      el('span', { class: 'muted', style: 'margin-left:auto', text: 'Fläche = Börsenwert' }),
+    );
+    const rows = byCls(ctx, 'AKTIE').filter((r) => !ui.group || r.group === ui.group);
+    const metric = (r) => (ui.metric === 'day' ? ((quoteOf(ctx, r) || {}).changePct || 0) / 100 : r.perf && r.perf[ui.metric]);
+    const scale = ui.metric === 'day' ? 0.03 : ui.metric === 'm1' ? 0.1 : 0.3;
+    const box = el('div', { class: 'hmap' });
+    const layout = () => {
+      const w = box.clientWidth;
+      const h = box.clientHeight;
+      if (!w || !h) return;
+      const caps = rows.map((r) => ({ id: r.id, value: (r.fund && r.fund.val && r.fund.val.marketCap) || 1e10 }));
+      const rects = core.squarify(caps, w, h);
+      box.replaceChildren(
+        ...rects.map((rc) => {
+          const r = rows.find((x) => x.id === rc.id);
+          const v = metric(r);
+          const big = rc.w > 70 && rc.h > 34;
+          return el(
+            'div',
+            {
+              class: 'tile',
+              style: `left:${rc.x}px;top:${rc.y}px;width:${rc.w}px;height:${rc.h}px;background:${heatColor(v, scale)}`,
+              title: `${shortName(r)} ${pctF(v, 2)}`,
+              onclick: () => ctx.setSec(r.id),
+            },
+            el('b', { text: rc.w > 40 ? r.id.replace(/\.DE$/, '') : '' }),
+            big ? el('span', { text: pctF(v, 1) }) : null,
+          );
+        }),
+      );
+    };
+    if (panel.hmObserver) panel.hmObserver.disconnect();
+    panel.hmObserver = new ResizeObserver(layout);
+    panel.hmObserver.observe(box);
+    return [box];
+  };
+
+  const EQS_GROUPS = HM_GROUPS;
+  const VOTUM_FILTER = [
+    ['Alle', null],
+    ['Kaufen', (s) => s === 'BUY' || s === 'STRONG BUY'],
+    ['Halten', (s) => s === 'HOLD'],
+    ['Verkaufen', (s) => s === 'SELL' || s === 'STRONG SELL'],
+  ];
+
+  F.EQS = (ctx) => {
+    const panel = ctx.panel;
+    const ui = (panel.ui.EQSF = panel.ui.EQSF || { group: null, vot: 0 });
+    ctx.tools(
+      ...EQS_GROUPS.map(([label, g]) => el('button', { class: `chip ${ui.group === g ? 'on' : ''}`, text: label, onclick: () => ((ui.group = g), ctx.rerender()) })),
+      el('span', { class: 'muted', text: '·' }),
+      ...VOTUM_FILTER.map(([label], i) => el('button', { class: `chip ${ui.vot === i ? 'on' : ''}`, text: label, onclick: () => ((ui.vot = i), ctx.rerender()) })),
+    );
+    const vf = VOTUM_FILTER[ui.vot][1];
+    const rows = byCls(ctx, 'AKTIE').filter((r) => (!ui.group || r.group === ui.group) && (!vf || (r.analysis && r.analysis.ok && vf(r.analysis.signal))));
+    const g = (r, path) => path.split('.').reduce((o, k) => (o ? o[k] : undefined), r.fund || {});
+    const fcfm = (r) => {
+      const fi = (r.fund && r.fund.fin) || {};
+      return isNum(fi.fcf) && isNum(fi.revenue) && fi.revenue > 0 ? fi.fcf / fi.revenue : null;
+    };
+    const upside = (r) => {
+      const a = r.fund && r.fund.analyst;
+      const q = quoteOf(ctx, r) || {};
+      return a && isNum(a.target) && isNum(q.price) && q.price > 0 ? a.target / q.price - 1 : null;
+    };
+    const tech = (r) => (r.analysis && r.analysis.ok ? (isNum(r.analysis.techScore) ? r.analysis.techScore : r.analysis.score) : null);
+    const fund = (r) => (r.analysis && r.analysis.fundamental ? r.analysis.fundamental.score : null);
+    return [
+      el('div', { class: 'h', text: `${rows.length} TREFFER · Spaltenkopf antippen zum Sortieren` }),
+      table(ctx, {
+        id: 'EQS',
+        defaultSort: 'score',
+        rows,
+        selected: ctx.state.sec,
+        onRow: onRowSec(ctx),
+        cols: [
+          C.sym,
+          C.name(ctx),
+          C.price(ctx),
+          C.chgPct(ctx),
+          C.ytd,
+          C.votum,
+          C.score,
+          { k: 'te', label: 'TECH', num: true, sort: tech, cell: (r) => (isNum(tech(r)) ? fmt.signed(tech(r), 0) : '–'), cls: (r) => tone(tech(r)) },
+          { k: 'fu', label: 'FUND', num: true, sort: fund, cell: (r) => (isNum(fund(r)) ? fmt.signed(fund(r), 0) : '–'), cls: (r) => tone(fund(r)) },
+          { k: 'pe', label: 'KGV E', num: true, sort: (r) => g(r, 'val.forwardPE'), cell: (r) => ratio(g(r, 'val.forwardPE')) },
+          { k: 'rg', label: 'UMS. Δ', num: true, sort: (r) => g(r, 'fin.revenueGrowth'), cell: (r) => pctF(g(r, 'fin.revenueGrowth'), 1), cls: (r) => tone(g(r, 'fin.revenueGrowth')) },
+          { k: 'fc', label: 'FCF-M.', num: true, sort: fcfm, cell: (r) => plain(fcfm(r)) },
+          { k: 'an', label: 'ANALYST Ø', num: true, sort: (r) => g(r, 'analyst.mean'), cell: (r) => ratio(g(r, 'analyst.mean'), 2) },
+          { k: 'up', label: 'POTENZ.', num: true, sort: upside, cell: (r) => pctF(upside(r), 1), cls: (r) => tone(upside(r)) },
+          { k: 'sh', label: 'SHORT', num: true, sort: (r) => g(r, 'short.pctFloat'), cell: (r) => plain(g(r, 'short.pctFloat')) },
+        ],
+      }),
+    ];
+  };
+
+  F.SIGS = (ctx) => [
+    table(ctx, {
+      id: 'SIGS',
+      rows: ctx.state.u.items,
+      groupBy: (r) => r.group,
+      selected: ctx.state.sec,
+      onRow: onRowSec(ctx),
+      cols: [
+        C.sym,
+        C.name(ctx),
+        C.price(ctx),
+        C.chgPct(ctx),
+        C.votum,
+        C.score,
+        { k: 'te', label: 'TECHNIK', num: true, sort: (r) => (r.analysis && r.analysis.ok ? r.analysis.techScore ?? r.analysis.score : null), cell: (r) => (r.analysis && r.analysis.ok ? fmt.signed(r.analysis.techScore ?? r.analysis.score, 0) : '–') },
+        { k: 'fu', label: 'FUND.', num: true, sort: (r) => (r.analysis && r.analysis.fundamental ? r.analysis.fundamental.score : null), cell: (r) => (r.analysis && r.analysis.fundamental ? fmt.signed(r.analysis.fundamental.score, 0) : '–') },
+      ],
+    }),
+  ];
+
+  F.ERN = (ctx) => {
+    const now = Date.now();
+    const rows = byCls(ctx, 'AKTIE').filter((r) => r.fund && isNum(r.fund.earningsDate) && r.fund.earningsDate >= now - DAY);
+    if (!rows.length) return [empty('Keine kommenden Termine im Datensatz.')];
+    return [
+      table(ctx, {
+        id: 'ERN',
+        defaultSort: 'd',
+        defaultDir: 1,
+        rows,
+        selected: ctx.state.sec,
+        onRow: onRowSec(ctx),
+        cols: [
+          { k: 'd', label: 'DATUM', sort: (r) => r.fund.earningsDate, cell: (r) => fmt.time(r.fund.earningsDate, 'date'), cls: () => 'white' },
+          { k: 'in', label: 'IN TAGEN', num: true, sort: (r) => r.fund.earningsDate, cell: (r) => String(Math.max(0, core.daysUntil(r.fund.earningsDate, now))) },
+          C.sym,
+          C.name(ctx),
+          C.votum,
+          { k: 'an', label: 'ANALYST Ø', num: true, sort: (r) => r.fund.analyst && r.fund.analyst.mean, cell: (r) => ratio(r.fund.analyst && r.fund.analyst.mean, 2) },
+        ],
+      }),
+    ];
+  };
+
+  F.FX = (ctx) => {
+    const fx = byCls(ctx, 'DEVISE');
+    const quotes = Object.fromEntries(fx.map((r) => [r.id, quoteOf(ctx, r)]));
+    const { currencies, matrix } = core.fxMatrix(core.eurRates(quotes));
+    const out = [table(ctx, { id: 'FX', rows: fx, selected: ctx.state.sec, onRow: onRowSec(ctx), cols: [C.sym, C.name(ctx), C.price(ctx), C.chg(ctx), C.chgPct(ctx), C.m1, C.ytd, C.spark] })];
+    if (currencies.length > 2) {
+      out.push(
+        head('KREUZKURSE · 1 Einheit (Zeile) in Währung (Spalte)'),
+        el(
+          'table',
+          { class: 't' },
+          el('thead', null, el('tr', null, el('th', { text: '' }), currencies.map((c) => el('th', { class: 'num', text: c })))),
+          el(
+            'tbody',
+            null,
+            currencies.map((a) =>
+              el(
+                'tr',
+                null,
+                el('td', { class: 'sym', text: a }),
+                currencies.map((b) => el('td', { class: `num ${a === b ? 'muted' : 'white'}`, text: a === b ? '—' : fmt.price(matrix[a][b], matrix[a][b] >= 100 ? 2 : 4) })),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return out;
+  };
+
+  F.CMDTY = (ctx) => [
+    table(ctx, {
+      id: 'CMDTY',
+      rows: byCls(ctx, 'ROHSTOFF'),
+      selected: ctx.state.sec,
+      onRow: onRowSec(ctx),
+      cols: [C.sym, C.name(ctx), C.price(ctx), { k: 'ccy', label: 'WHG', cell: (r) => (quoteOf(ctx, r) || {}).currency || '' }, C.chg(ctx), C.chgPct(ctx), C.m1, C.ytd, C.spark, C.votum],
+    }),
+  ];
+
+  F.ZINS = (ctx) => [
+    table(ctx, {
+      id: 'ZINS',
+      rows: byCls(ctx, 'ZINS'),
+      selected: ctx.state.sec,
+      onRow: onRowSec(ctx),
+      cols: [
+        C.sym,
+        C.name(ctx),
+        { k: 'y', label: 'RENDITE', num: true, sort: (r) => (quoteOf(ctx, r) || {}).price, cell: (r) => { const p = (quoteOf(ctx, r) || {}).price; return isNum(p) ? `${de(p, 3)} %` : '–'; }, cls: () => 'white' },
+        { k: 'bp', label: 'Δ BP', num: true, sort: (r) => (quoteOf(ctx, r) || {}).change, cell: (r) => { const c = (quoteOf(ctx, r) || {}).change; return isNum(c) ? fmt.signed(c * 100, 1) : '–'; }, cls: (r) => tone((quoteOf(ctx, r) || {}).change) },
+        C.m1,
+        C.spark,
+      ],
+    }),
+    el('div', { class: 'para muted', text: 'Renditen von US-Staatsanleihen in Prozent; Δ in Basispunkten (1 BP = 0,01 Prozentpunkte).' }),
+  ];
+
+  F.KRYPTO = (ctx) => {
+    const rows = [...byCls(ctx, 'KRYPTO')];
+    for (const e of ctx.state.watchEntries()) if (e.id.startsWith('BIN:') && !rows.some((r) => r.id === e.id)) rows.push(e);
+    return [table(ctx, { id: 'KRYPTO', rows, selected: ctx.state.sec, onRow: onRowSec(ctx), cols: [C.sym, C.name(ctx), C.price(ctx), C.chg(ctx), C.chgPct(ctx), C.m1, C.ytd, C.spark, C.votum] })];
+  };
+
+  F.TOP = (ctx) => {
+    const all = ctx.state.u.items.flatMap((r) => r.news || []);
+    const seen = new Set();
+    const uniq = all.filter((n) => (seen.has(n.link) ? false : (seen.add(n.link), true)));
+    uniq.sort((a, b) => (b.time || 0) - (a.time || 0));
+    return [head('NEUESTE SCHLAGZEILEN ÜBER ALLE WERTE · antippen öffnet den Artikel'), ...newsList(ctx, uniq.slice(0, 80), true)];
+  };
+
+  F.MON = (ctx) => {
+    const rows = ctx.state.watchEntries();
+    if (!rows.length) return [empty('Watchlist leer. Mit ADD <WERT> hinzufügen, z. B. ADD SAP.DE')];
+    return [
+      table(ctx, {
+        id: 'MON',
+        rows,
+        selected: ctx.state.sec,
+        onRow: onRowSec(ctx),
+        cols: [C.sym, C.name(ctx), C.price(ctx), C.chg(ctx), C.chgPct(ctx), C.votum, C.score, C.spark],
+      }),
+      el('div', { class: 'para muted', text: 'ADD <WERT> fügt hinzu, DEL <WERT> entfernt. Krypto wie BTCUSDT läuft in der Live-Version in Echtzeit.' }),
+    ];
+  };
+
+  F.ALRT = (ctx) => {
+    const alerts = ctx.state.alerts || [];
+    const log = [...(ctx.state.signalLog || [])].reverse();
+    return [
+      head('PREISALARME · neu mit: ALERT [WERT] > 200'),
+      alerts.length
+        ? table(ctx, {
+            id: 'ALRT',
+            rows: alerts,
+            cols: [
+              { k: 's', label: 'WERT', cell: (r) => r.symbolId, cls: () => 'sym' },
+              { k: 'c', label: 'BEDINGUNG', cell: (r) => `${r.op === '>=' ? '≥' : '≤'} ${fmt.price(r.price)}` },
+              { k: 'st', label: 'STATUS', cell: (r) => (r.triggeredAt ? `ausgelöst ${fmt.time(r.triggeredAt, 'dateTime')} bei ${fmt.price(r.triggerPrice)}` : 'aktiv'), cls: (r) => (r.triggeredAt ? 'amber' : 'up') },
+              { k: 'x', label: '', cell: (r) => el('button', { class: 'chip', text: 'LÖSCHEN', onclick: (ev) => (ev.stopPropagation(), ctx.api.removeAlert(r.id)) }) },
+            ],
+          })
+        : empty('Keine Alarme.'),
+      head('SIGNALWECHSEL'),
+      log.length
+        ? table(ctx, {
+            id: 'LOG',
+            rows: log.map((s, i) => ({ ...s, id: s.id, key: i })),
+            onRow: onRowSec(ctx),
+            cols: [
+              { k: 't', label: 'ZEIT', cell: (r) => fmt.time(r.time, 'dateTime') },
+              { k: 's', label: 'WERT', cell: (r) => r.display, cls: () => 'sym' },
+              { k: 'f', label: 'VON', cell: (r) => sigBadge({ ok: true, signal: r.from }) },
+              { k: 'to', label: 'NACH', cell: (r) => sigBadge({ ok: true, signal: r.to }) },
+              { k: 'sc', label: 'SCORE', num: true, cell: (r) => fmt.signed(r.score, 0) },
+            ],
+          })
+        : empty('Noch keine Signalwechsel in dieser Sitzung.'),
+    ];
+  };
+
+  F.HELP = () => [
+    head('FUNKTIONEN · Eingabe: WERT FUNKTION, z. B. „SAP FA“, „DAX GP 1J“, „HMAP“'),
+    el(
+      'div',
+      { class: 'help-grid' },
+      core.FUNCTIONS.flatMap((f) => [el('b', { text: f.code }), el('span', null, el('span', { class: 'white', text: f.name }), ` – ${f.desc}${f.scope === 'sec' ? ' (für den gewählten Wert)' : ''}`)]),
+    ),
+    head('BEFEHLE'),
+    el(
+      'div',
+      { class: 'help-grid' },
+      [
+        ['1–4', 'Fenster wählen'],
+        ['LAYOUT 1/2/4', 'Anzahl der Fenster'],
+        ['ADD / DEL', 'Watchlist bearbeiten (ohne Wert: aktueller Wert)'],
+        ['ALERT', 'Preisalarm, z. B. ALERT DAX > 26.000'],
+        ['1T…5J', 'Chart-Zeitraum, z. B. „AAPL 1J“'],
+        ['Kürzel', 'DAX, SPX, DOW, NASDAQ, GOLD, BRENT, BTC, US10Y, EURUSD …'],
+      ].flatMap(([k, d]) => [el('b', { text: k }), el('span', { text: d })]),
+    ),
+    el('div', { class: 'para muted', text: 'Tipp: Einen Wert in irgendeiner Tabelle antippen – alle Wert-Fenster (Chart, Beschreibung, Votum …) springen mit.' }),
+  ];
+
+  window.MT.proFunctions = F;
+  window.MT.proShortName = shortName;
+  window.MT.proSpark = spark;
+})();
+
+</script>
+<script>
+'use strict';
+
+/**
+ * Meridian Terminal – Profi-Oberfläche: bis zu vier verknüpfte Fenster,
+ * Funktionscodes mit Autovervollständigung, Laufband, Funktionstasten.
+ */
+(function () {
+  const { fmt } = window.MT;
+  const { el } = fmt;
+  const api = window.terminal;
+  const core = window.__mtRequire('procore');
+  const F = window.MT.proFunctions;
+  const shortName = window.MT.proShortName;
+  const $ = (id) => document.getElementById(id);
+
+  const UI_KEY = 'meridian-pro-ui-v1';
+  const DEFAULT_PANELS = [
+    { fn: 'MON', tf: '6M' },
+    { fn: 'GP', tf: '6M' },
+    { fn: 'VOTUM', tf: '6M' },
+    { fn: 'WEI', tf: '6M' },
+  ];
+
+  const state = {
+    u: { items: [], groups: [] },
+    byId: new Map(),
+    live: new Map(), // id → neuester Kurs aus dem DataHub (Watchlist, Krypto-Stream)
+    hub: new Map(), // id → Watchlist-Eintrag des DataHub
+    watch: [],
+    alerts: [],
+    signalLog: [],
+    env: {},
+    sec: null,
+    focus: 1,
+    layout: 4,
+    maxFrom: null,
+    panels: DEFAULT_PANELS.map((p) => ({ ...p, ui: {} })),
+    watchEntries() {
+      return state.watch
+        .map((id) => {
+          const it = state.byId.get(id);
+          if (it) return it;
+          const h = state.hub.get(id);
+          if (!h) return null;
+          return { id, cls: core.assetClass(id), name: (h.quote && h.quote.name) || h.display, quote: h.quote, analysis: h.analysis, fund: h.fund, perf: {}, spark: [], news: [] };
+        })
+        .filter(Boolean);
+    },
+  };
+
+  function loadUi() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(UI_KEY) || 'null');
+      if (!raw) return;
+      if ([1, 2, 4].includes(raw.layout)) state.layout = raw.layout;
+      if (Number.isInteger(raw.focus) && raw.focus >= 0 && raw.focus < 4) state.focus = raw.focus;
+      if (Array.isArray(raw.panels) && raw.panels.length === 4) {
+        state.panels = raw.panels.map((p, i) => ({
+          fn: core.FN[p.fn] ? p.fn : DEFAULT_PANELS[i].fn,
+          tf: core.TIMEFRAMES.includes(p.tf) ? p.tf : '6M',
+          ui: {},
+        }));
+      }
+      if (typeof raw.sec === 'string') state.sec = raw.sec;
+    } catch {
+      /* Standard-Aufbau */
+    }
+  }
+
+  function saveUi() {
+    try {
+      localStorage.setItem(
+        UI_KEY,
+        JSON.stringify({ layout: state.layout, focus: state.focus, sec: state.sec, panels: state.panels.map((p) => ({ fn: p.fn, tf: p.tf })) }),
+      );
+    } catch {
+      /* privat/gesperrt */
+    }
+  }
+
+  // ================================================================ Meldungen
+
+  function toast(text, kind = '') {
+    const t = el('div', { class: `toast ${kind}`, text });
     $('toasts').append(t);
-    setTimeout(() => t.remove(), kind === 'error' ? 7000 : 5000);
-    while ($('toasts').children.length > 5) $('toasts').firstChild.remove();
+    setTimeout(() => t.remove(), kind === 'err' ? 6000 : 3500);
+    while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
   }
 
+  let statusMsg = '';
   function status(text) {
-    $('status-msg').textContent = text || '';
+    statusMsg = text || '';
+    renderStatus();
   }
 
-  function entry(id) {
-    return state.entries.get(id);
+  // ================================================================ Fenster
+
+  const work = $('work');
+  const panelEls = state.panels.map((_, i) => {
+    const title = el('div', { class: 'ptitle' });
+    const tools = el('div', { class: 'ptools', hidden: true });
+    const body = el('div', { class: 'pbody' });
+    const root = el('section', { class: 'panel', 'aria-label': `Fenster ${i + 1}` }, title, tools, body);
+    root.addEventListener('pointerdown', () => {
+      if (state.focus !== i) setFocus(i);
+    });
+    work.append(root);
+    return { root, title, tools, body };
+  });
+
+  function itemFor(id) {
+    if (!id) return null;
+    const it = state.byId.get(id);
+    if (it) return it;
+    const w = state.watchEntries().find((x) => x.id === id);
+    return w || null;
   }
 
-  function upsertEntry(snap) {
-    const prev = state.entries.get(snap.id) || {};
-    state.entries.set(snap.id, { ...prev, ...snap });
+  function renderPanel(i) {
+    const p = state.panels[i];
+    const pe = panelEls[i];
+    const fnDef = core.FN[p.fn];
+    const item = fnDef.scope === 'sec' ? itemFor(state.sec) : null;
+    const scroll = pe.body.scrollTop;
+
+    // Titelzeile
+    const secLabel = item ? `${item.id.replace(/^BIN:/, '')} · ${shortName(item)}` : '';
+    pe.title.replaceChildren(
+      el('span', { class: 'pn', text: String(i + 1) }),
+      el('span', { class: 'pt' }, `${p.fn} ${fnDef.name}`, secLabel ? el('span', { class: 'pc', text: `  ${secLabel}` }) : null),
+      el('button', {
+        class: 'pbtn',
+        title: state.layout === 1 ? 'Alle Fenster' : 'Vergrößern',
+        'aria-label': state.layout === 1 ? 'Alle Fenster zeigen' : 'Fenster vergrößern',
+        text: state.layout === 1 ? '⊞' : '⛶',
+        onclick: (ev) => {
+          ev.stopPropagation();
+          toggleMax(i);
+        },
+      }),
+    );
+
+    // Werkzeugleiste (von der Funktion gefüllt)
+    let toolsUsed = false;
+    const ctx = {
+      panel: p,
+      item,
+      state,
+      api,
+      core,
+      setSec,
+      status,
+      rerender: () => renderPanel(i),
+      tools: (...nodes) => {
+        toolsUsed = true;
+        pe.tools.replaceChildren(...nodes.flat());
+      },
+    };
+
+    let nodes;
+    if (fnDef.scope === 'sec' && !item) {
+      nodes = [el('div', { class: 'empty', text: 'Kein Wert gewählt. Wert eintippen (z. B. SAP) oder in einer Tabelle antippen.' })];
+    } else {
+      try {
+        nodes = F[p.fn](ctx);
+      } catch (err) {
+        nodes = [el('div', { class: 'empty', text: `Fehler in ${p.fn}: ${err.message}` })];
+      }
+    }
+    pe.tools.hidden = !toolsUsed;
+    if (!toolsUsed) pe.tools.replaceChildren();
+    pe.body.replaceChildren(...nodes);
+    pe.body.scrollTop = scroll;
+    pe.root.classList.toggle('focus', state.focus === i);
   }
 
-  function changeClass(x) {
-    return typeof x === 'number' && x > 0 ? 'up' : typeof x === 'number' && x < 0 ? 'down' : '';
+  function renderAll() {
+    for (let i = 0; i < 4; i++) {
+      const visible = state.layout === 4 || (state.layout === 2 ? isVisible2(i) : i === state.focus);
+      panelEls[i].root.hidden = !visible;
+      if (visible) renderPanel(i);
+    }
+    work.className = `work l${state.layout}`;
+    renderKeys();
+    renderCmdSec();
+    renderStatus();
+    renderLayoutButtons();
   }
 
-  function parsePrice(raw) {
-    let s = String(raw).trim();
-    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
-    const n = Number(s);
-    return Number.isFinite(n) && n > 0 ? n : null;
+  // Bei 2 Fenstern: das fokussierte und sein Partner (1+2 oder 3+4)
+  function isVisible2(i) {
+    const pair = state.focus < 2 ? [0, 1] : [2, 3];
+    return pair.includes(i);
   }
 
-  // ================================================================ Uhren
+  function renderSecPanels() {
+    state.panels.forEach((p, i) => {
+      if (core.FN[p.fn].scope === 'sec' && !panelEls[i].root.hidden) renderPanel(i);
+      else if (!panelEls[i].root.hidden) {
+        // Markt-Tabellen: Markierung der Auswahl aktualisieren
+        renderPanel(i);
+      }
+    });
+    renderCmdSec();
+  }
+
+  function setFocus(i) {
+    state.focus = i;
+    panelEls.forEach((pe, k) => pe.root.classList.toggle('focus', k === i));
+    renderKeys();
+    saveUi();
+  }
+
+  function setSec(id) {
+    if (!id || id === state.sec) {
+      if (id && state.layout === 1 && core.FN[state.panels[state.focus].fn].scope === 'mkt') setFn('DES');
+      return;
+    }
+    state.sec = id;
+    saveUi();
+    // In der Einzelansicht wechselt eine Markt-Tabelle auf die Beschreibung des Wertes.
+    if (state.layout === 1 && core.FN[state.panels[state.focus].fn].scope === 'mkt') {
+      state.panels[state.focus].fn = 'DES';
+    }
+    renderSecPanels();
+  }
+
+  function setFn(fn, tf) {
+    const p = state.panels[state.focus];
+    if (p.fn !== fn) p.ui = {};
+    p.fn = fn;
+    if (tf) p.tf = tf;
+    saveUi();
+    renderPanel(state.focus);
+    renderKeys();
+  }
+
+  function setLayout(n) {
+    state.layout = n;
+    state.maxFrom = null;
+    saveUi();
+    renderAll();
+  }
+
+  function toggleMax(i) {
+    if (state.layout === 1) {
+      state.layout = state.maxFrom || 4;
+      state.maxFrom = null;
+    } else {
+      state.maxFrom = state.layout;
+      state.layout = 1;
+    }
+    state.focus = i;
+    saveUi();
+    renderAll();
+  }
+
+  // ================================================================ Kopf: Uhren, Layout, Befehlszeile
 
   const CLOCKS = [
     ['NEW YORK', 'America/New_York'],
@@ -5053,952 +6564,335 @@ window.MT.liveUrl = "https://raw.githack.com/Keule0071945/openclaude/claude/exci
     ['LONDON', 'Europe/London'],
     ['TOKIO', 'Asia/Tokyo'],
   ];
-  const clockFmts = CLOCKS.map(
-    ([, tz]) => new Intl.DateTimeFormat('de-DE', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-  );
-  const clockNodes = CLOCKS.map(([city]) => {
-    const t = el('span', { class: 'clock-time' });
-    $('clocks').append(el('div', { class: 'clock' }, el('span', { class: 'clock-city', text: city }), t));
-    return t;
+  const clockNodes = CLOCKS.map(([city, tz]) => {
+    const f = new Intl.DateTimeFormat('de-DE', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const span = el('span');
+    $('clocks').append(el('div', { class: 'clock' }, el('b', { text: city }), span));
+    return { f, span };
   });
-  function tickClocks() {
+  const tick = () => {
     const now = new Date();
-    clockNodes.forEach((n, i) => {
-      n.textContent = clockFmts[i].format(now);
-    });
+    for (const c of clockNodes) c.span.textContent = c.f.format(now);
+  };
+  tick();
+  setInterval(tick, 1000);
+
+  function renderLayoutButtons() {
+    for (const n of [1, 2, 4]) $(`lay-${n}`).classList.toggle('on', state.layout === n);
   }
-  tickClocks();
-  setInterval(tickClocks, 1000);
+  for (const n of [1, 2, 4]) $(`lay-${n}`).addEventListener('click', () => setLayout(n));
 
-  // ================================================================ Watchlist
-
-  const rows = new Map();
-
-  function renderWatchlist() {
-    const list = $('watch-list');
-    list.replaceChildren();
-    rows.clear();
-    for (const id of state.watch) {
-      const e = entry(id);
-      if (!e) continue;
-      const ticker = el('div', { class: 'w-ticker', text: e.display });
-      const name = el('div', { class: 'w-name' });
-      const price = el('div', { class: 'w-price' });
-      const chg = el('div', { class: 'num' });
-      const sig = el('div', { class: 'num' });
-      const actions = el(
-        'div',
-        { class: 'w-actions' },
-        el('button', { title: 'Nach oben', text: '▲', onclick: (ev) => (ev.stopPropagation(), api.moveSymbol(id, -1)) }),
-        el('button', { title: 'Nach unten', text: '▼', onclick: (ev) => (ev.stopPropagation(), api.moveSymbol(id, 1)) }),
-        el('button', { title: 'Entfernen', text: '✕', onclick: (ev) => (ev.stopPropagation(), removeSymbol(id)) }),
-      );
-      const row = el(
-        'div',
-        { class: 'watch-row', dataset: { id }, onclick: () => selectSymbol(id) },
-        el('div', { class: 'w-sym' }, ticker, name),
-        price,
-        chg,
-        sig,
-        actions,
-      );
-      rows.set(id, { row, name, price, chg, sig });
-      list.append(row);
-      updateRow(id, false);
-    }
-    $('watch-count').textContent = `${state.watch.length} Werte`;
-    markActiveRow();
+  function renderCmdSec() {
+    const it = itemFor(state.sec);
+    $('cmd-sec').textContent = it ? `${it.id.replace(/^BIN:/, '')} ${it.cls}` : 'KEIN WERT';
   }
 
-  function updateRow(id, flash = true) {
-    const r = rows.get(id);
-    const e = entry(id);
-    if (!r || !e) return;
-    const q = e.quote;
-    if (e.error && !q) {
-      r.name.replaceChildren(el('span', { class: 'w-err', text: e.error }));
-    } else {
-      r.name.textContent = q ? q.name || PROVIDER_LABEL[e.provider] : PROVIDER_LABEL[e.provider];
-      if (e.error) r.name.append(el('span', { class: 'w-err', text: ' ⚠' }));
-    }
-    if (q) {
-      const prev = state.lastPrice.get(id);
-      r.price.textContent = fmt.price(q.price);
-      r.chg.textContent = fmt.pct(q.changePct);
-      r.chg.className = `num ${changeClass(q.changePct)}`;
-      if (flash && typeof prev === 'number' && prev !== q.price) {
-        r.price.classList.remove('flash-up', 'flash-down');
-        void r.price.offsetWidth; // Animation neu starten
-        r.price.classList.add(q.price > prev ? 'flash-up' : 'flash-down');
-      }
-      state.lastPrice.set(id, q.price);
-    } else {
-      r.price.textContent = '…';
-      r.chg.textContent = '';
-    }
-    const a = e.analysis;
-    const signal = a ? a.signal : null;
-    r.sig.replaceChildren(
-      el('span', {
-        class: `sig ${fmt.signalClass(signal)}`,
-        text: signal ? (a.ok ? signal : 'N/A') : '…',
-        title: a && a.ok ? `Score ${a.score}` : a ? a.reason : 'Analyse läuft',
-      }),
-    );
-  }
+  const input = $('cmd');
+  const sugBox = $('suggest');
+  let sugList = [];
+  let sugIdx = -1;
 
-  function markActiveRow() {
-    for (const [id, r] of rows) r.row.classList.toggle('active', id === state.activeId);
-    const active = rows.get(state.activeId);
-    if (active) active.row.scrollIntoView({ block: 'nearest' });
-  }
-
-  async function removeSymbol(id) {
-    try {
-      await api.removeSymbol(id);
-      toast('Entfernt', entry(id) ? entry(id).display : id);
-    } catch (err) {
-      toast('Fehler', err.message, 'error');
-    }
-  }
-
-  // ================================================================ Kopf (Kurs)
-
-  function renderQuoteHead() {
-    const head = $('quote-head');
-    const e = entry(state.activeId);
-    if (!e) {
-      const text = state.activeId ? `${state.activeId} – lade …` : 'Kein Symbol gewählt';
-      head.replaceChildren(el('div', { class: 'muted', text }));
+  function renderSuggest() {
+    sugList = core.suggest(input.value, [...state.byId.values(), ...state.watchEntries().filter((w) => !state.byId.has(w.id))]);
+    sugIdx = sugList.length ? 0 : -1;
+    if (!sugList.length) {
+      sugBox.hidden = true;
       return;
     }
-    const q = e.quote;
-    const streaming = (e.provider === 'binance' || e.provider === 'demo') && state.streams[e.provider] === 'live';
-    const marketBadge = q
-      ? el('span', {
-          class: `badge ${q.marketState === 'OPEN' ? 'open' : ''}`,
-          text:
-            {
-              OPEN: 'BÖRSE OFFEN',
-              CLOSED: 'GESCHLOSSEN',
-              PRE: 'VORBÖRSE',
-              POST: 'NACHBÖRSE',
-            }[q.marketState] || 'STATUS ?',
-        })
-      : null;
-    head.replaceChildren(
-      el(
-        'div',
-        { class: 'q-title' },
+    sugBox.replaceChildren(
+      ...sugList.map((s, i) =>
         el(
-          'div',
-          null,
-          el('span', { class: 'q-sym', text: e.display }),
-          marketBadge,
-          el('span', { class: `badge ${streaming ? 'live' : ''}`, text: streaming ? 'LIVE' : PROVIDER_LABEL[e.provider].toUpperCase() }),
-        ),
-        el('div', { class: 'q-name', text: q ? `${q.name || ''}${q.exchange ? ` · ${q.exchange}` : ''}` : e.error || 'Lade …' }),
-      ),
-      el(
-        'div',
-        null,
-        el('div', { class: 'q-price' }, q ? fmt.price(q.price) : '–', el('span', { class: 'q-ccy', text: q ? q.currency : '' })),
-        el(
-          'div',
-          { class: `q-change ${q ? changeClass(q.change) : ''}` },
-          q ? `${fmt.signed(q.change, fmt.priceDecimals(q.price))}  (${fmt.pct(q.changePct)})` : '',
+          'button',
+          {
+            class: `sg ${i === sugIdx ? 'on' : ''}`,
+            type: 'button',
+            onpointerdown: (ev) => ev.preventDefault(),
+            onclick: () => applySuggestion(i),
+          },
+          el('span', { class: `k ${s.kind === 'sec' ? 'sec' : ''}`, text: s.kind === 'sec' ? 'WERT' : 'FKT' }),
+          el('span', { class: 'v', text: s.label.replace(/^BIN:/, '') }),
+          el('span', { class: 'd', text: s.detail }),
         ),
       ),
-      el(
-        'div',
-        { class: 'q-stats' },
-        stat('Hoch', q ? fmt.price(q.high) : '–'),
-        stat('Tief', q ? fmt.price(q.low) : '–'),
-        stat('Volumen', q ? fmt.volume(q.volume) : '–'),
-        stat('Vortag', q ? fmt.price(q.prevClose) : '–'),
-        stat('Stand', q ? fmt.time(q.time, 'timeSec') : '–'),
-        stat('Quelle', PROVIDER_LABEL[e.provider]),
-      ),
     );
+    sugBox.hidden = false;
   }
 
-  function stat(label, value) {
-    return el('div', { class: 'q-stat' }, el('span', { text: label }), el('span', { class: 'num', text: value }));
+  function markSuggest() {
+    [...sugBox.children].forEach((c, i) => c.classList.toggle('on', i === sugIdx));
   }
 
-  // ================================================================ Zeitraum / Chart
-
-  function renderTimeframes() {
-    const g = $('tf-group');
-    g.replaceChildren(
-      ...state.timeframes.map((tf) =>
-        el('button', {
-          class: `tf ${tf === state.timeframe ? 'active' : ''}`,
-          text: TF_LABELS[tf] || tf,
-          title: tf,
-          onclick: () => setTimeframe(tf),
-        }),
-      ),
-    );
+  function applySuggestion(i) {
+    const s = sugList[i];
+    if (!s) return;
+    const parts = input.value.trim().split(/\s+/);
+    parts[parts.length - 1] = s.value;
+    input.value = `${parts.join(' ')} `;
+    sugBox.hidden = true;
+    // Ein vollständiger Befehl wird sofort ausgeführt
+    submit();
   }
 
-  function setTimeframe(tf) {
-    if (!state.timeframes.includes(tf)) return;
-    state.timeframe = tf;
-    renderTimeframes();
-    if (state.activeId) loadChart(state.activeId);
-  }
-
-  function setChartStatus(text) {
-    chartStatus.textContent = text || '';
-    chartStatus.classList.toggle('hidden', !text);
-  }
-
-  let selectToken = 0;
-  async function loadChart(id) {
-    const token = ++selectToken;
-    setChartStatus('Lade Chart …');
-    try {
-      const res = await api.select(id, state.timeframe);
-      if (token !== selectToken || !res) return;
-      upsertEntry(res.entry);
-      chart.setData(res.chart);
-      setChartStatus(res.chart.candles.length ? '' : 'Keine Daten');
-      renderQuoteHead();
-      renderRec();
-      updateRow(id, false);
-      if (state.tab === 'flows') renderTab();
-    } catch (err) {
-      if (token !== selectToken) return;
-      chart.setData(null);
-      setChartStatus(`Fehler: ${err.message}`);
-      if (!entry(id)) {
-        $('quote-head').replaceChildren(el('div', { class: 'w-err', text: `${id}: ${err.message}` }));
-        renderRec();
+  input.addEventListener('input', renderSuggest);
+  input.addEventListener('blur', () => setTimeout(() => (sugBox.hidden = true), 150));
+  input.addEventListener('keydown', (ev) => {
+    if (!sugBox.hidden && sugList.length) {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        sugIdx = (sugIdx + (ev.key === 'ArrowDown' ? 1 : -1) + sugList.length) % sugList.length;
+        markSuggest();
+        return;
       }
-      toast('Chart konnte nicht geladen werden', err.message, 'error');
-    }
-  }
-
-  function selectSymbol(id) {
-    state.activeId = id;
-    markActiveRow();
-    renderQuoteHead();
-    renderRec();
-    loadChart(id);
-    if (state.tab === 'news') loadNews(id);
-    if (state.tab === 'alerts' || state.tab === 'flows') renderTab();
-  }
-
-  // ================================================================ Empfehlung
-
-  function renderRec() {
-    const box = $('rec');
-    const e = entry(state.activeId);
-    const head = el(
-      'div',
-      { class: 'panel-head' },
-      el('span', { class: 'panel-title', text: 'EMPFEHLUNG' }),
-      el('span', { class: 'panel-meta', text: e ? e.display : '' }),
-    );
-    const a = e && e.analysis;
-    if (!a) {
-      box.replaceChildren(head, el('div', { class: 'empty', text: e ? 'Analyse wird berechnet …' : '–' }));
-      return;
-    }
-    if (!a.ok) {
-      box.replaceChildren(head, el('div', { class: 'empty', text: a.reason || 'Keine Analyse möglich' }));
-      return;
-    }
-    const markerPos = ((a.score + 100) / 200) * 100;
-    const factorRows = (list) => list.map((f) => {
-      const w = Math.abs(f.score) * 50;
-      const fill = el('div', {
-        class: 'bar-fill',
-        style: `left:${f.score >= 0 ? 50 : 50 - w}%;width:${w}%;background:${f.score >= 0 ? 'var(--up)' : 'var(--down)'}`,
-      });
-      return el(
-        'tr',
-        null,
-        el('td', { class: 'f-label' }, f.label, el('div', { class: 'f-note', text: `Gewicht ${Math.round(f.weight * 100)} %` })),
-        el('td', null, el('div', { class: 'f-note', text: f.note })),
-        el('td', { class: 'f-bar' }, el('div', { class: 'bar' }, fill), el('div', { class: 'f-note num', text: fmt.signed(f.score * 100, 0) })),
-      );
-    });
-    const lv = a.levels;
-    const ind = a.indicators;
-    const biasLabel = lv.bias === 'long' ? 'Long' : 'Short';
-    box.replaceChildren(
-      head,
-      el(
-        'div',
-        { class: 'rec-body' },
-        el(
-          'div',
-          { class: 'rec-top' },
-          el('span', { class: `sig rec-signal ${fmt.signalClass(a.signal)}`, text: fmt.signalLabel(a.signal) }),
-          el(
-            'div',
-            { class: 'rec-score' },
-            el('span', { class: `rec-score-val ${changeClass(a.score)}`, text: `${fmt.signed(a.score, 0)} / 100` }),
-            el('span', { class: 'muted', text: `Übereinstimmung ${a.confidence} %` }),
-          ),
-        ),
-        el(
-          'div',
-          null,
-          el('div', { class: 'gauge' }, el('div', { class: 'gauge-marker', style: `left:${markerPos}%` })),
-          el(
-            'div',
-            { class: 'gauge-scale' },
-            el('span', { text: 'STARK VERK.' }),
-            el('span', { text: 'VERK.' }),
-            el('span', { text: 'HALTEN' }),
-            el('span', { text: 'KAUFEN' }),
-            el('span', { text: 'STARK KAUFEN' }),
-          ),
-        ),
-        a.fundamental
-          ? el(
-              'div',
-              { class: 'rec-split' },
-              el('span', null, 'Technik ', el('b', { class: changeClass(a.techScore), text: fmt.signed(a.techScore, 0) })),
-              el('span', null, 'Fundamental & Flüsse ', el('b', { class: changeClass(a.fundamental.score), text: fmt.signed(a.fundamental.score, 0) })),
-              el('span', { class: 'muted', text: 'je 50 %' }),
-            )
-          : null,
-        el('div', { class: 'section-title', text: a.fundamental ? 'TECHNIK' : 'FAKTOREN' }),
-        el('table', { class: 'factors' }, el('tbody', null, factorRows(a.factors))),
-        a.fundamental ? el('div', { class: 'section-title', text: 'FUNDAMENTAL & FLÜSSE' }) : null,
-        a.fundamental ? el('table', { class: 'factors' }, el('tbody', null, factorRows(a.fundamental.factors))) : null,
-        el('div', { class: 'section-title', text: `MARKEN (${biasLabel}, ATR-basiert)` }),
-        el(
-          'div',
-          { class: 'levels' },
-          level('Stop (2×ATR)', fmt.price(lv.stop)),
-          level('Ziel (3×ATR)', fmt.price(lv.target)),
-          level('Unterstützung 20T', fmt.price(lv.support)),
-          level('Widerstand 20T', fmt.price(lv.resistance)),
-          level('ATR 14', fmt.price(ind.atr14)),
-          level('Volatilität p. a.', ind.volatility === null ? '–' : `${ind.volatility.toFixed(1)} %`),
-          level('SMA 50', fmt.price(ind.sma50)),
-          level('SMA 200', fmt.price(ind.sma200)),
-        ),
-        el(
-          'div',
-          { class: 'disclaimer' },
-          `Basis: Tageskerzen${a.fundamental ? ', Finanzkennzahlen, Insider-, Auftrags- und Leerverkaufsdaten' : ''} · Stand ${fmt.time(Date.now(), 'timeSec')}. `,
-          'Regelbasierte Analyse – keine Anlageberatung.',
-        ),
-      ),
-    );
-  }
-
-  function level(label, value) {
-    return el('div', { class: 'level' }, el('span', { text: label }), el('span', { class: 'num', text: value }));
-  }
-
-  // ================================================================ Tabs
-
-  function setTab(tab) {
-    if (tab === 'news' && !NEWS_ENABLED) tab = 'alerts';
-    state.tab = tab;
-    for (const b of $('tabs').querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === tab);
-    if (tab === 'news' && state.activeId && state.news.id !== state.activeId) loadNews(state.activeId);
-    else renderTab();
-  }
-
-  for (const b of $('tabs').querySelectorAll('.tab')) b.addEventListener('click', () => setTab(b.dataset.tab));
-
-  function renderTab() {
-    const body = $('tab-body');
-    if (state.tab === 'news') body.replaceChildren(...renderNews());
-    else if (state.tab === 'alerts') body.replaceChildren(...renderAlerts());
-    else if (state.tab === 'flows') body.replaceChildren(...renderFlows());
-    else body.replaceChildren(...renderSignalLog());
-  }
-
-  async function loadNews(id) {
-    state.news = { id, items: [], loading: true, error: null };
-    if (state.tab === 'news') renderTab();
-    try {
-      const items = await api.news(id);
-      if (state.news.id !== id) return;
-      state.news = { id, items, loading: false, error: null };
-    } catch (err) {
-      if (state.news.id !== id) return;
-      state.news = { id, items: [], loading: false, error: err.message };
-    }
-    if (state.tab === 'news') renderTab();
-  }
-
-  function renderNews() {
-    const n = state.news;
-    if (n.loading) return [el('div', { class: 'empty', text: 'Lade Nachrichten …' })];
-    if (n.error) return [el('div', { class: 'empty', text: `Nachrichten nicht verfügbar: ${n.error}` })];
-    if (!n.items.length) return [el('div', { class: 'empty', text: 'Keine Nachrichten für dieses Symbol.' })];
-    return n.items.map((it) =>
-      el(
-        'div',
-        { class: 'list-item news-item', onclick: () => api.openExternal(it.link), title: it.link },
-        el('div', { class: 'news-title', text: it.title }),
-        el('div', { class: 'news-meta', text: `${it.source}${it.time ? ` · ${fmt.time(it.time, 'dateTime')}` : ''}` }),
-      ),
-    );
-  }
-
-  function renderAlerts() {
-    const e = entry(state.activeId);
-    const op = el('select', null, el('option', { value: '>=', text: '≥' }), el('option', { value: '<=', text: '≤' }));
-    const price = el('input', { placeholder: e && e.quote ? fmt.price(e.quote.price) : 'Preis', inputmode: 'decimal' });
-    const form = el(
-      'form',
-      {
-        class: 'alert-form',
-        onsubmit: async (ev) => {
-          ev.preventDefault();
-          if (!state.activeId) return;
-          const p = parsePrice(price.value);
-          if (p === null) return toast('Ungültiger Preis', price.value, 'error');
-          await createAlert(state.activeId, op.value, p);
-        },
-      },
-      el('span', { class: 'muted', text: e ? e.display : '–' }),
-      op,
-      price,
-      el('button', { class: 'btn', type: 'submit', text: 'ALARM' }),
-    );
-    const items = [...state.alerts]
-      .sort((a, b) => Boolean(a.triggeredAt) - Boolean(b.triggeredAt) || b.createdAt - a.createdAt)
-      .map((a) => {
-        const name = (entry(a.symbolId) && entry(a.symbolId).display) || a.symbolId;
-        const cond = `${a.op === '>=' ? '≥' : '≤'} ${fmt.price(a.price)}`;
-        const info = a.triggeredAt
-          ? `ausgelöst ${fmt.time(a.triggeredAt, 'dateTime')} bei ${fmt.price(a.triggerPrice)}`
-          : 'aktiv';
-        return el(
-          'div',
-          { class: `list-item alert-item ${a.triggeredAt ? 'triggered' : ''}` },
-          el('div', null, el('div', null, `${name} ${cond}`), el('div', { class: 'news-meta', text: info })),
-          el('button', { class: 'x-btn', title: 'Löschen', text: '✕', onclick: () => api.removeAlert(a.id) }),
-        );
-      });
-    const out = [form];
-    if (!items.length) out.push(el('div', { class: 'empty', text: 'Keine Alarme. Beispiel: ALERT > 200' }));
-    else out.push(...items);
-    if (state.alerts.some((a) => a.triggeredAt)) {
-      out.push(
-        el(
-          'div',
-          { class: 'list-item' },
-          el('button', { class: 'btn', text: 'Ausgelöste entfernen', onclick: () => api.clearTriggeredAlerts() }),
-        ),
-      );
-    }
-    return out;
-  }
-
-  // ================================================================ Flüsse (Fundamental, Insider, Aufträge, Deals)
-
-  function kv(label, value, cls = '') {
-    return el('div', { class: 'level' }, el('span', { text: label }), el('span', { class: `num ${cls}`, text: value }));
-  }
-  const isFin = (x) => typeof x === 'number' && Number.isFinite(x);
-  const de = (x, d) => x.toFixed(d).replace('.', ',');
-  const pctTxt = (x, d = 1) => (isFin(x) ? `${x >= 0 ? '+' : '−'}${de(Math.abs(x * 100), d)} %` : '–');
-  const plainPct = (x, d = 1) => (isFin(x) ? `${de(x * 100, d)} %` : '–');
-  const ratio = (x) => (isFin(x) ? de(x, 1) : '–');
-  const tone = (x) => (isFin(x) && x > 0 ? 'up' : isFin(x) && x < 0 ? 'down' : '');
-  function moneyTxt(v, ccy) {
-    if (!isFin(v)) return '–';
-    const s = v === 0 ? '0' : fmt.volume(Math.abs(v));
-    return `${v < 0 ? '−' : ''}${s}${ccy ? ` ${ccy}` : ''}`;
-  }
-  function linkRow(main, meta, url) {
-    return el(
-      'div',
-      { class: `list-item${url ? ' news-item' : ''}`, onclick: url ? () => api.openExternal(url) : undefined, title: url || undefined },
-      el('div', { class: 'news-title', text: main }),
-      meta ? el('div', { class: 'news-meta', text: meta }) : null,
-    );
-  }
-
-  function renderFlows() {
-    const e = entry(state.activeId);
-    const f = e && e.fund;
-    if (!f) {
-      return [
-        el('div', {
-          class: 'empty',
-          text: e
-            ? 'Für diesen Wert gibt es keine Fundamental- und Flussdaten (Index, Devise, Rohstoff, Krypto oder nicht im Datensatz).'
-            : '–',
-        }),
-      ];
-    }
-    const out = [];
-    const sec = (title) => out.push(el('div', { class: 'list-item section-title', text: title }));
-    const price = e.quote && e.quote.price;
-    const ccy = (f.fin && f.fin.currency) || (e.quote && e.quote.currency) || '';
-
-    if (f.profile) {
-      const p = f.profile;
-      sec('PROFIL');
-      out.push(
-        el(
-          'div',
-          { class: 'list-item' },
-          el('div', { class: 'news-title', text: [p.sector, p.industry].filter(Boolean).join(' · ') }),
-          el('div', {
-            class: 'news-meta',
-            text: [p.country, isFin(p.employees) ? `${p.employees.toLocaleString('de-DE')} Mitarbeiter` : null]
-              .filter(Boolean)
-              .join(' · '),
-          }),
-          p.summary ? el('div', { class: 'f-note flow-summary', text: p.summary }) : null,
-        ),
-      );
-    }
-
-    if (f.analyst) {
-      const a = f.analyst;
-      const up = isFin(a.target) && price ? a.target / price - 1 : null;
-      sec('ANALYSTEN');
-      out.push(
-        el(
-          'div',
-          { class: 'list-item levels' },
-          kv('Konsens (1 Kauf … 5 Verk.)', isFin(a.mean) ? `${de(a.mean, 2)} · ${a.count} Analysten` : '–'),
-          kv('Kursziel Ø', isFin(a.target) ? `${fmt.price(a.target)} (${pctTxt(up)})` : '–', tone(up)),
-          kv('Kursziel Tief', fmt.price(a.targetLow)),
-          kv('Kursziel Hoch', fmt.price(a.targetHigh)),
-        ),
-      );
-      const v = a.votes;
-      const total = v ? v.strongBuy + v.buy + v.hold + v.sell + v.strongSell : 0;
-      if (total) {
-        const seg = (n, cls, label) =>
-          n ? el('div', { class: `vote ${cls}`, style: `flex:${n}`, title: `${label}: ${n}`, text: String(n) }) : null;
-        out.push(
-          el(
-            'div',
-            { class: 'list-item' },
-            el(
-              'div',
-              { class: 'votes' },
-              seg(v.strongBuy, 'v-sb', 'Stark kaufen'),
-              seg(v.buy, 'v-b', 'Kaufen'),
-              seg(v.hold, 'v-h', 'Halten'),
-              seg(v.sell, 'v-s', 'Verkaufen'),
-              seg(v.strongSell, 'v-ss', 'Stark verkaufen'),
-            ),
-            el('div', { class: 'news-meta', text: 'Stark kaufen · Kaufen · Halten · Verkaufen · Stark verkaufen (aktueller Monat)' }),
-          ),
-        );
+      if (ev.key === 'Tab') {
+        ev.preventDefault();
+        applySuggestion(Math.max(0, sugIdx));
+        return;
       }
     }
-
-    if (f.fin || f.val) {
-      const fi = f.fin || {};
-      const va = f.val || {};
-      sec(`FINANZEN & BEWERTUNG${ccy ? ` · ${ccy}` : ''}`);
-      out.push(
-        el(
-          'div',
-          { class: 'list-item levels' },
-          kv('Umsatz (12 Mon.)', moneyTxt(fi.revenue)),
-          kv('Umsatzwachstum', pctTxt(fi.revenueGrowth), tone(fi.revenueGrowth)),
-          kv('Gewinnwachstum', pctTxt(fi.earningsGrowth), tone(fi.earningsGrowth)),
-          kv('Bruttomarge', plainPct(fi.grossMargin)),
-          kv('Operative Marge', plainPct(fi.opMargin)),
-          kv('Nettomarge', plainPct(fi.profitMargin)),
-          kv('Operativer Cashflow', moneyTxt(fi.ocf), tone(fi.ocf)),
-          kv('Free Cashflow', moneyTxt(fi.fcf), tone(fi.fcf)),
-          kv('Liquide Mittel', moneyTxt(fi.cash)),
-          kv('Schulden', moneyTxt(fi.debt)),
-          kv('Schulden / Eigenkapital', isFin(fi.dte) ? `${ratio(fi.dte / 100)}×` : '–'),
-          kv('Eigenkapitalrendite', plainPct(fi.roe)),
-          kv('Marktkapitalisierung', moneyTxt(va.marketCap)),
-          kv('KGV erwartet', ratio(va.forwardPE)),
-          kv('KGV aktuell', ratio(va.trailingPE)),
-          kv('Dividendenrendite', plainPct(va.dividendYield, 2)),
-        ),
-      );
-      if (isFin(f.earningsDate)) out.push(linkRow(`Nächste Quartalszahlen: ${fmt.time(f.earningsDate, 'date')}`, null, null));
+    if (ev.key === 'Escape') {
+      input.value = '';
+      sugBox.hidden = true;
+      input.blur();
     }
+  });
 
-    if (f.short || f.holders) {
-      sec('LEERVERKÄUFE & EIGENTÜMER');
-      const s = f.short || {};
-      const h = f.holders || {};
-      out.push(
-        el(
-          'div',
-          { class: 'list-item levels' },
-          kv('Leerverkauft (Streubesitz)', plainPct(s.pctFloat), isFin(s.pctFloat) && s.pctFloat > 0.1 ? 'down' : ''),
-          kv('Tage zum Eindecken', ratio(s.ratio)),
-          kv('Institutionelle Anleger', plainPct(h.institutions)),
-          kv('Insider-Anteil', plainPct(h.insiders, 2)),
-        ),
-      );
-    }
-
-    if (f.insider) {
-      const ins = f.insider;
-      sec(`INSIDER-GESCHÄFTE · 6 MONATE · ${ins.source}`);
-      out.push(
-        el(
-          'div',
-          { class: 'list-item levels' },
-          kv('Käufe am Markt', `${ins.buys} · ${moneyTxt(ins.buyValue)}`, ins.buys ? 'up' : ''),
-          kv('Verkäufe am Markt', `${ins.sells} · ${moneyTxt(ins.sellValue)}`, ins.sells ? 'down' : ''),
-        ),
-      );
-      for (const t of ins.tx.slice(0, 12)) {
-        out.push(
-          linkRow(
-            `${t.code === 'P' ? 'KAUF' : 'VERKAUF'} · ${t.name}${t.role ? ` (${t.role})` : ''}`,
-            [
-              fmt.time(t.date, 'date'),
-              isFin(t.shares) ? `${t.shares.toLocaleString('de-DE')} Stück` : null,
-              isFin(t.price) ? `à ${fmt.price(t.price)}` : null,
-              isFin(t.value) ? moneyTxt(t.value) : null,
-            ]
-              .filter(Boolean)
-              .join(' · '),
-            null,
-          ),
-        );
-      }
-      if (!ins.tx.length) out.push(el('div', { class: 'empty', text: 'Keine Käufe oder Verkäufe am offenen Markt gemeldet.' }));
-    }
-
-    if (f.gov) {
-      const g = f.gov;
-      const growth = g.prior12m > 0 ? g.total12m / g.prior12m - 1 : null;
-      sec('STAATSAUFTRÄGE USA · USAspending.gov');
-      out.push(
-        el(
-          'div',
-          { class: 'list-item levels' },
-          kv('Letzte 12 Monate', moneyTxt(g.total12m, 'USD')),
-          kv('12 Monate davor', moneyTxt(g.prior12m, 'USD')),
-          kv('Veränderung', pctTxt(growth, 0), tone(growth)),
-          kv('Empfänger-Suche', g.terms.join(', ')),
-        ),
-      );
-      for (const aw of g.top) {
-        out.push(
-          linkRow(
-            `${moneyTxt(aw.amount, 'USD')} · ${aw.agency}`,
-            [aw.date ? fmt.time(aw.date, 'date') : null, aw.recipient, aw.desc].filter(Boolean).join(' · '),
-            aw.url,
-          ),
-        );
-      }
-      if (!g.top.length) out.push(el('div', { class: 'empty', text: 'Keine Aufträge in den letzten 12 Monaten gefunden.' }));
-    }
-
-    if (Array.isArray(f.deals) && f.deals.length) {
-      sec('VERTRÄGE, DEALS & ÜBERNAHMEN · SEC 8-K · 12 MONATE');
-      for (const d of f.deals) out.push(linkRow(d.label, `${fmt.time(d.date, 'date')} · Meldung öffnen`, d.url));
-    }
-
-    out.push(
-      el('div', {
-        class: 'list-item disclaimer',
-        text: `Quellen: ${f.sources.join(', ')} · Stand ${fmt.time(f.asOf, 'dateTime')}. Öffentliche Pflichtmeldungen und Marktdaten – keine Anlageberatung.`,
-      }),
-    );
-    return out;
-  }
-
-  function renderSignalLog() {
-    if (!state.signalLog.length) {
-      return [el('div', { class: 'empty', text: 'Noch keine Signalwechsel. Hier erscheinen Änderungen der Empfehlungen in Echtzeit.' })];
-    }
-    return [...state.signalLog].reverse().map((s) =>
-      el(
-        'div',
-        { class: 'list-item news-item', onclick: () => selectSymbol(s.id) },
-        el(
-          'div',
-          null,
-          el('b', { text: s.display }),
-          ' ',
-          el('span', { class: `sig ${fmt.signalClass(s.from)}`, text: s.from }),
-          ' → ',
-          el('span', { class: `sig ${fmt.signalClass(s.to)}`, text: s.to }),
-        ),
-        el('div', { class: 'news-meta', text: `${fmt.time(s.time, 'dateTime')} · Score ${s.score} · Kurs ${fmt.price(s.price)}` }),
-      ),
-    );
-  }
-
-  async function createAlert(symbolId, op, price) {
-    try {
-      await api.addAlert({ symbolId, op, price });
-      const name = (entry(symbolId) && entry(symbolId).display) || symbolId;
-      toast('Alarm gesetzt', `${name} ${op === '>=' ? '≥' : '≤'} ${fmt.price(price)}`, 'ok');
-    } catch (err) {
-      toast('Alarm fehlgeschlagen', err.message, 'error');
-    }
-  }
-
-  // ================================================================ Statusleiste
-
-  function renderFeeds() {
-    const parts = [];
-    const hasYahoo = [...state.entries.values()].some((e) => e.provider === 'yahoo');
-    if (hasYahoo && !state.demo) {
-      parts.push(feed(PROVIDER_LABEL.yahoo.toUpperCase(), 'live', `Abfrage alle ${state.settings.pollSeconds || 15}s`));
-    }
-    for (const [name, st] of Object.entries(state.streams)) {
-      if (st === 'idle') continue;
-      const cls = st === 'live' ? 'live' : st === 'connecting' || st === 'reconnecting' ? 'warn' : 'err';
-      const text = { live: 'Stream live', connecting: 'verbinde …', reconnecting: 'neu verbinden (REST-Fallback)' }[st] || st;
-      parts.push(feed(name.toUpperCase(), cls, text));
-    }
-    $('feeds').replaceChildren(...parts);
-  }
-
-  function feed(name, cls, text) {
-    return el('span', { class: 'feed' }, el('span', { class: `dot ${cls}` }), `${name} `, el('span', { class: 'muted', text }));
-  }
-
-  // ================================================================ Befehle
-
-  const COMMAND_HELP = 'Unbekannter Befehl. F1 oder HELP für alle Befehle.';
-
-  async function runCommand(raw) {
-    const input = raw.trim().toUpperCase().replace(/\s*<?GO>?$/, '').trim();
-    if (!input) return;
-    const [cmd, ...rest] = input.split(/\s+/);
-    const arg = rest.join(' ');
-
-    if (cmd === 'HELP' || cmd === '?' || cmd === 'H') return showHelp(true);
-    if (state.timeframes.includes(cmd) && !rest.length) return setTimeframe(cmd);
-    if (cmd === 'TF' && state.timeframes.includes(arg)) return setTimeframe(arg);
-    if (cmd === 'NEWS' || cmd === 'N') return setTab('news');
-    if (cmd === 'ALERTS') return setTab('alerts');
-    if (cmd === 'SIG' || cmd === 'SIGNALS' || cmd === 'LOG') return setTab('signals');
-    if ((cmd === 'FLOW' || cmd === 'FLOWS' || cmd === 'FLÜSSE' || cmd === 'FA') && FLOWS_ENABLED) return setTab('flows');
-
-    if (cmd === 'ADD' || cmd === 'A') {
-      const target = arg || state.activeId;
-      if (!target) return toast('ADD', 'Symbol fehlt', 'error');
-      status(`Prüfe ${target} …`);
-      try {
-        const snap = await api.addSymbol(target);
-        upsertEntry(snap);
-        toast('Zur Watchlist hinzugefügt', snap.display, 'ok');
-        selectSymbol(snap.id);
-      } catch (err) {
-        toast(`${target} nicht hinzugefügt`, err.message, 'error');
-      } finally {
-        status('');
-      }
-      return;
-    }
-
-    if (cmd === 'DEL' || cmd === 'RM' || cmd === 'REMOVE') {
-      const target = arg ? resolveId(arg) : state.activeId;
-      if (!target || !state.watch.includes(target)) return toast('DEL', `${arg || 'Symbol'} ist nicht in der Watchlist`, 'error');
-      return removeSymbol(target);
-    }
-
-    if (cmd === 'ALERT') {
-      const m = /^(?:(\S+)\s+)?(>=|<=|>|<)\s*([\d.,]+)$/.exec(arg);
-      if (!m) return toast('ALERT', 'Format: ALERT [SYMBOL] > 200', 'error');
-      const target = m[1] ? resolveId(m[1]) : state.activeId;
-      const price = parsePrice(m[3]);
-      if (!target || price === null) return toast('ALERT', 'Symbol oder Preis ungültig', 'error');
-      await createAlert(target, m[2].startsWith('>') ? '>=' : '<=', price);
-      return setTab('alerts');
-    }
-
-    if (cmd === 'POLL') {
-      const s = Number(arg);
-      if (!Number.isFinite(s)) return toast('POLL', 'Sekunden angeben, z. B. POLL 15', 'error');
-      state.settings = await api.updateSettings({ pollSeconds: s });
-      renderFeeds();
-      return toast('Abfrageintervall', `${state.settings.pollSeconds} Sekunden`, 'ok');
-    }
-
-    if (cmd === 'NOTIFY' && (arg === 'ON' || arg === 'OFF')) {
-      state.settings = await api.updateSettings({ notifySignals: arg === 'ON' });
-      return toast('Benachrichtigungen', arg === 'ON' ? 'Signalwechsel werden gemeldet' : 'aus', 'ok');
-    }
-
-    if (rest.length) return toast('Befehl', COMMAND_HELP, 'error');
-    // Sonst: als Symbol laden
-    const id = resolveId(cmd);
-    if (!id) return toast('Ungültiges Symbol', cmd, 'error');
-    selectSymbol(id);
-  }
-
-  /** Nutzereingabe → kanonische ID, wie sie auch der Hauptprozess verwendet. */
-  function resolveId(sym) {
-    const s = sym.toUpperCase();
-    if (state.entries.has(s)) return s;
-    if (state.entries.has(`BIN:${s}`)) return `BIN:${s}`;
-    if (state.entries.has(`DEMO:${s}`)) return `DEMO:${s}`;
-    if (/^[A-Z0-9]{2,12}(USDT|USDC|FDUSD)$/.test(s)) return `BIN:${s}`;
-    if (s.startsWith('YF:')) return s.slice(3) || null;
-    if (/^(BIN|DEMO):[A-Z0-9]+$/.test(s)) return s;
-    if (/^\^?[A-Z0-9][A-Z0-9.\-=]{0,19}$/.test(s)) return s;
-    return null;
-  }
-
-  // ================================================================ Eingabe
-
-  const cmdInput = $('cmd');
   $('cmd-form').addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const v = cmdInput.value;
-    if (v.trim()) {
-      state.history.push(v.trim());
-      if (state.history.length > 50) state.history.shift();
-    }
-    state.historyIdx = -1;
-    cmdInput.value = '';
-    runCommand(v).catch((err) => toast('Fehler', err.message, 'error'));
+    submit();
   });
 
-  cmdInput.addEventListener('keydown', (ev) => {
-    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
-      if (!state.history.length) return;
-      ev.preventDefault();
-      if (state.historyIdx === -1) state.historyIdx = state.history.length;
-      state.historyIdx += ev.key === 'ArrowUp' ? -1 : 1;
-      state.historyIdx = Math.max(0, Math.min(state.history.length, state.historyIdx));
-      cmdInput.value = state.history[state.historyIdx] || '';
-    } else if (ev.key === 'Escape') {
-      cmdInput.value = '';
-      cmdInput.blur();
-    }
-  });
-
-  function showHelp(show) {
-    $('help').classList.toggle('hidden', !show);
+  function submit() {
+    const text = input.value;
+    input.value = '';
+    sugBox.hidden = true;
+    run(text).catch((err) => toast(err.message, 'err'));
   }
-  $('help').addEventListener('click', () => showHelp(false));
 
+  async function run(text) {
+    const ids = new Set([...state.byId.keys(), ...state.watch]);
+    const names = Object.fromEntries([...state.byId.values()].map((x) => [x.id, x.name]));
+    const c = core.parseCommand(text, ids, names);
+    switch (c.type) {
+      case 'none':
+        return;
+      case 'error':
+        return toast(c.message, 'err');
+      case 'focus':
+        if (state.layout !== 4 && !(state.layout === 2 && isVisible2(c.panel))) state.layout = 4;
+        setFocus(c.panel);
+        return renderAll();
+      case 'layout':
+        return setLayout(c.n);
+      case 'add': {
+        const target = c.target || state.sec;
+        if (!target) return toast('ADD: Wert angeben', 'err');
+        const id = core.resolveSecurity(target, ids, names) || target;
+        const snap = await api.addSymbol(id);
+        toast(`${snap.display} zur Watchlist hinzugefügt`, 'ok');
+        return;
+      }
+      case 'del': {
+        const id = c.target ? core.resolveSecurity(c.target, ids, names) || c.target : state.sec;
+        if (!id || !state.watch.includes(id)) return toast(`${id || 'Wert'} ist nicht in der Watchlist`, 'err');
+        await api.removeSymbol(id);
+        return toast(`${id} entfernt`, 'ok');
+      }
+      case 'alert': {
+        const id = c.target || state.sec;
+        if (!id) return toast('ALERT: Wert angeben', 'err');
+        await api.addAlert({ symbolId: id, op: c.op, price: c.price });
+        toast(`Alarm: ${id} ${c.op === '>=' ? '≥' : '≤'} ${fmt.price(c.price)}`, 'ok');
+        return;
+      }
+      case 'poll': {
+        const s = await api.updateSettings({ pollSeconds: c.seconds });
+        return toast(`Abfrageintervall ${s.pollSeconds} s`, 'ok');
+      }
+      case 'go': {
+        if (c.fn && core.FN[c.fn].scope === 'sec' && !c.sec && !state.sec) return toast('Erst einen Wert wählen, z. B. SAP', 'err');
+        if (c.sec) {
+          state.sec = c.sec;
+          if (!itemFor(c.sec)) {
+            // Wert außerhalb des Datensatzes (z. B. Krypto-Stream): in die Watchlist holen
+            try {
+              await api.addSymbol(c.sec);
+            } catch (err) {
+              return toast(err.message, 'err');
+            }
+          }
+        }
+        if (c.fn) {
+          const p = state.panels[state.focus];
+          if (p.fn !== c.fn) p.ui = {};
+          p.fn = c.fn;
+          if (c.tf) p.tf = c.tf;
+        } else if (c.sec && state.layout === 1 && core.FN[state.panels[state.focus].fn].scope === 'mkt') {
+          state.panels[state.focus].fn = 'DES';
+        }
+        saveUi();
+        renderAll();
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  // Tippen außerhalb von Eingabefeldern startet die Befehlszeile
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'F1') {
+    const t = ev.target;
+    if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (/^[1-4]$/.test(ev.key)) {
       ev.preventDefault();
-      return showHelp($('help').classList.contains('hidden'));
-    }
-    if (ev.key === 'Escape') return showHelp(false);
-    const inField = ev.target instanceof HTMLInputElement || ev.target instanceof HTMLSelectElement;
-    if (inField || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
-      ev.preventDefault();
-      if (!state.watch.length) return;
-      const i = state.watch.indexOf(state.activeId);
-      const j = i === -1 ? 0 : Math.max(0, Math.min(state.watch.length - 1, i + (ev.key === 'ArrowUp' ? -1 : 1)));
-      if (state.watch[j] !== state.activeId) selectSymbol(state.watch[j]);
+      setFocus(Number(ev.key) - 1);
+      if (state.layout !== 4) renderAll();
       return;
     }
-    if (ev.key === '/') {
-      ev.preventDefault();
-      cmdInput.focus();
-      return;
-    }
-    if (ev.key.length === 1 && /[a-z0-9^]/i.test(ev.key)) cmdInput.focus(); // Tippen startet Befehlseingabe
+    if (ev.key === '/' || (ev.key.length === 1 && /[a-z^]/i.test(ev.key))) input.focus();
   });
 
-  // ================================================================ Ereignisse aus dem Hauptprozess
+  // ================================================================ Funktionstasten
+
+  const SEC_KEYS = ['DES', 'GP', 'VOTUM', 'FA', 'ANR', 'INS', 'GOV', 'DEAL', 'RV', 'CN'];
+  const MKT_KEYS = ['WEI', 'MOV', 'HMAP', 'EQS', 'SIGS', 'ERN', 'FX', 'CMDTY', 'ZINS', 'KRYPTO', 'TOP', 'MON', 'ALRT', 'HELP'];
+
+  function renderKeys() {
+    const cur = state.panels[state.focus].fn;
+    const mk = (code, cls) =>
+      el('button', {
+        class: `key ${cls} ${code === cur ? 'on' : ''}`,
+        text: code,
+        title: `${core.FN[code].name} – ${core.FN[code].desc}`,
+        onclick: () => {
+          if (core.FN[code].scope === 'sec' && !state.sec) return toast('Erst einen Wert wählen, z. B. SAP', 'err');
+          setFn(code);
+        },
+      });
+    $('keys').replaceChildren(...SEC_KEYS.map((c) => mk(c, 'fn')), el('span', { class: 'key-sep' }), ...MKT_KEYS.map((c) => mk(c, 'mkt')));
+  }
+
+  // ================================================================ Laufband
+
+  const TAPE = ['^GDAXI', '^STOXX50E', '^GSPC', '^DJI', '^IXIC', '^VIX', '^FTSE', '^N225', '^HSI', 'EURUSD=X', 'GBPUSD=X', 'USDJPY=X', 'GC=F', 'CL=F', 'BZ=F', '^TNX', 'BTC-USD', 'ETH-USD'];
+
+  function renderTape() {
+    const items = TAPE.map((id) => state.byId.get(id)).filter(Boolean);
+    const mk = () =>
+      items.map((it) => {
+        const q = state.live.get(it.id) || it.quote || {};
+        const up = (q.changePct || 0) >= 0;
+        return el(
+          'span',
+          { class: 'tape-item', onclick: () => setSec(it.id) },
+          el('b', { text: shortName(it).toUpperCase() }),
+          el('span', { class: 'p', text: it.cls === 'ZINS' ? `${fmt.price(q.price, 3)} %` : fmt.price(q.price) }),
+          el('span', { class: up ? 'up' : 'down', text: `${up ? '▲' : '▼'} ${fmt.pct(q.changePct)}` }),
+        );
+      });
+    // Doppelt für die nahtlose Endlosschleife
+    $('tape').replaceChildren(...mk(), ...mk());
+  }
+
+  // ================================================================ Statuszeile
+
+  function renderStatus() {
+    const u = state.u;
+    const env = state.env;
+    const mode = env.demo ? 'DEMO' : env.snapshotOk ? 'ECHTE DATEN' : 'LIVE';
+    $('status').replaceChildren(
+      el('span', null, el('span', { class: 'dot' }), mode),
+      u.generatedAt ? el('span', { text: `Datenstand ${fmt.time(u.generatedAt, 'dateTime')} · ${u.items.length} Werte · ${u.source || ''}` }) : null,
+      el('span', { text: `Fenster ${state.focus + 1} aktiv` }),
+      el('span', { class: 'msg', text: statusMsg }),
+      el('span', { text: 'Tippen = Befehl · 1–4 Fenster · HELP' }),
+    );
+  }
+
+  // ================================================================ Daten
+
+  function applyUniverse(u) {
+    state.u = u;
+    state.byId = new Map(u.items.map((x) => [x.id, x]));
+    if (!state.sec || !itemFor(state.sec)) state.sec = state.byId.has('SAP.DE') ? 'SAP.DE' : (u.items[0] && u.items[0].id) || state.watch[0] || null;
+    renderTape();
+  }
+
+  let quoteTimer = null;
+  function scheduleQuoteRender() {
+    if (quoteTimer) return;
+    quoteTimer = setTimeout(() => {
+      quoteTimer = null;
+      renderTape();
+      state.panels.forEach((p, i) => {
+        if (panelEls[i].root.hidden) return;
+        // Chart-Fenster nicht bei jedem Tick neu aufbauen
+        if (p.fn === 'GP') return;
+        if (p.fn === 'MON' || p.fn === 'KRYPTO' || (core.FN[p.fn].scope === 'sec' && state.live.has(state.sec))) renderPanel(i);
+      });
+    }, 1500);
+  }
 
   api.on('quote', ({ id, quote }) => {
-    const e = entry(id);
-    if (!e) return;
-    e.quote = quote;
-    e.error = null;
-    updateRow(id);
-    if (id === state.activeId) renderQuoteHead();
+    state.live.set(id, quote);
+    const h = state.hub.get(id);
+    if (h) h.quote = quote;
+    scheduleQuoteRender();
   });
-
   api.on('analysis', ({ id, analysis }) => {
-    const e = entry(id);
-    if (!e) return;
-    e.analysis = analysis;
-    updateRow(id, false);
-    if (id === state.activeId) renderRec();
+    const h = state.hub.get(id);
+    if (h) h.analysis = analysis;
+    // Live-Analyse (Watchlist) übernimmt das Universum nicht – dessen Votum basiert auf dem Datensatz.
+    if (!state.byId.has(id)) scheduleQuoteRender();
   });
-
   api.on('entry', (snap) => {
-    if (!state.entries.has(snap.id)) return;
-    upsertEntry(snap);
-    updateRow(snap.id, false);
-    if (snap.id === state.activeId) {
-      renderQuoteHead();
-      if (state.tab === 'flows') renderTab();
-    }
+    if (state.hub.has(snap.id)) Object.assign(state.hub.get(snap.id), snap);
   });
-
-  api.on('chart', (payload) => {
-    if (payload && payload.id === state.activeId && payload.timeframe === state.timeframe) chart.setData(payload);
-  });
-
   api.on('watchlist', (list) => {
-    for (const snap of list) upsertEntry(snap);
+    for (const s of list) state.hub.set(s.id, { ...(state.hub.get(s.id) || {}), ...s });
     state.watch = list.map((s) => s.id);
-    renderWatchlist();
-    renderFeeds();
+    state.panels.forEach((p, i) => {
+      if (p.fn === 'MON' && !panelEls[i].root.hidden) renderPanel(i);
+    });
   });
-
   api.on('alerts', (alerts) => {
     state.alerts = alerts;
-    if (state.tab === 'alerts') renderTab();
+    state.panels.forEach((p, i) => {
+      if (p.fn === 'ALRT' && !panelEls[i].root.hidden) renderPanel(i);
+    });
   });
-
-  api.on('alert', (a) => {
-    toast(`🔔 Preisalarm: ${a.display}`, `Kurs ${fmt.price(a.triggerPrice)} ${a.op === '>=' ? '≥' : '≤'} ${fmt.price(a.price)}`);
-  });
-
+  api.on('alert', (a) => toast(`🔔 ${a.display}: ${fmt.price(a.triggerPrice)} ${a.op === '>=' ? '≥' : '≤'} ${fmt.price(a.price)}`, 'ok'));
   api.on('signal', (s) => {
     state.signalLog.push(s);
-    if (state.signalLog.length > 100) state.signalLog.shift();
-    toast(`Signalwechsel: ${s.display}`, `${s.from} → ${s.to} (Score ${s.score})`, s.to.includes('BUY') ? 'ok' : s.to.includes('SELL') ? 'error' : '');
-    if (state.tab === 'signals') renderTab();
+    toast(`Signalwechsel ${s.display}: ${s.from} → ${s.to}`);
   });
-
-  api.on('status', ({ provider, state: st }) => {
-    state.streams[provider] = st;
-    renderFeeds();
-    const e = entry(state.activeId);
-    if (e && e.provider === provider) renderQuoteHead();
+  api.on('universe', (u) => {
+    applyUniverse(u);
+    renderAll();
+    status('Neuer Datenstand geladen');
   });
-
   api.on('notice', (n) => status(n.text));
 
-  // ================================================================ Start
-
   async function init() {
-    const snap = await api.snapshot();
-    state.demo = Boolean(snap.demo);
-    state.timeframes = snap.timeframes;
-    state.settings = snap.settings;
+    loadUi();
+    renderAll(); // Gerüst sofort
+    const [snap, u, env] = await Promise.all([api.snapshot(), api.universe(), api.env()]);
+    state.env = env;
     state.alerts = snap.alerts;
     state.signalLog = snap.signalLog;
-    state.streams = snap.streams;
-    state.timeframe = state.timeframes.includes(snap.settings.timeframe) ? snap.settings.timeframe : '6M';
-    for (const e of snap.watchlist) upsertEntry(e);
-    state.watch = snap.watchlist.map((e) => e.id);
-    if (state.demo) document.title = 'Meridian Terminal – DEMO';
-    renderWatchlist();
-    renderTimeframes();
-    renderFeeds();
-    setTab('news');
-    const start = resolveId(snap.settings.lastSymbol || '') || state.watch[0];
-    if (start) selectSymbol(start);
-    else renderTab();
+    for (const s of snap.watchlist) state.hub.set(s.id, s);
+    state.watch = snap.watchlist.map((s) => s.id);
+    applyUniverse(u);
+    if (!u.items.length) {
+      // Demo oder ohne Datensatz: Watchlist ist das Universum
+      if (!state.sec || !itemFor(state.sec)) state.sec = state.watch[0] || null;
+      state.panels.forEach((p, i) => {
+        if (['WEI', 'HMAP', 'EQS', 'FX', 'CMDTY', 'ZINS', 'ERN', 'TOP', 'MOV', 'SIGS'].includes(p.fn)) p.fn = i === 3 ? 'HELP' : 'MON';
+      });
+    }
+    renderAll();
   }
 
-  init().catch((err) => {
-    toast('Start fehlgeschlagen', err.message, 'error');
-  });
+  init().catch((err) => toast(`Start fehlgeschlagen: ${err.message}`, 'err'));
 })();
 
 </script>
