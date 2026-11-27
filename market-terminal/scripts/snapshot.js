@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const yahoo = require('../src/main/providers/yahoo');
+const flows = require('./flows');
 
 const GROUPS = [
   {
@@ -23,6 +24,10 @@ const GROUPS = [
       'SAP.DE', 'SIE.DE', 'ALV.DE', 'DTE.DE', 'AIR.DE', 'RHM.DE', 'MUV2.DE', 'MBG.DE', 'BMW.DE', 'VOW3.DE',
       'BAS.DE', 'BAYN.DE', 'DBK.DE', 'IFX.DE', 'ADS.DE', 'DHL.DE', 'EOAN.DE', 'CBK.DE',
     ],
+  },
+  {
+    name: 'Rüstung & Staatsaufträge',
+    symbols: ['LMT', 'RTX', 'NOC', 'GD', 'BA', 'HAG.DE', 'R3NK.DE'],
   },
   {
     name: 'US-Werte',
@@ -69,7 +74,11 @@ async function withRetry(fn, label) {
   throw new Error(`${label}: ${last && last.message}`);
 }
 
-async function snapshotSymbol(symbol) {
+function isUsEquitySymbol(s) {
+  return /^[A-Z]{1,5}(-[A-Z])?$/.test(s);
+}
+
+async function snapshotSymbol(symbol, session) {
   const day = await withRetry(() => yahoo.fetchChart(symbol, '5m', '1d'), `${symbol} 1D`);
   const quote = yahoo.quoteFrom(day.meta, day.candles);
   const daily = await withRetry(() => yahoo.fetchChart(symbol, '1d', '2y'), `${symbol} daily`);
@@ -83,6 +92,16 @@ async function snapshotSymbol(symbol) {
     } catch (err) {
       console.warn(`  ${err.message}`);
     }
+  }
+  let fund = null;
+  try {
+    fund = await flows.collectFlows(symbol, {
+      session,
+      isUS: isUsEquitySymbol(symbol),
+      instrumentType: day.meta.instrumentType,
+    });
+  } catch (err) {
+    console.warn(`  ${symbol} Flüsse: ${err.message}`);
   }
   let news = [];
   try {
@@ -104,18 +123,31 @@ async function snapshotSymbol(symbol) {
     daily: pack(daily.candles),
     tf,
     news,
+    fund,
   };
 }
 
 async function main() {
   const out = path.resolve(process.argv[2] || path.join(__dirname, '..', 'web', 'data', 'snapshot.json'));
   const result = { generatedAt: Date.now(), source: 'Yahoo Finance', groups: GROUPS, symbols: {}, failed: {} };
+  let session = null;
+  for (let i = 0; i < 3 && !session; i++) {
+    try {
+      session = await flows.yahooSession();
+    } catch (err) {
+      console.warn(`Yahoo-Sitzung: ${err.message}`);
+      await sleep(3000);
+    }
+  }
   for (const g of GROUPS) {
     for (const s of g.symbols) {
       try {
-        result.symbols[s] = await snapshotSymbol(s);
-        const q = result.symbols[s].quote;
-        console.log(`${s.padEnd(10)} ${String(q.price).padStart(12)} ${q.currency}  ${q.changePct}%`);
+        result.symbols[s] = await snapshotSymbol(s, session);
+        const { quote: q, fund } = result.symbols[s];
+        const fl = fund
+          ? `[${fund.sources.join(', ')}] analyst=${fund.analyst ? fund.analyst.mean : '-'} ins=${fund.insider ? `${fund.insider.buys}/${fund.insider.sells}` : '-'} gov=${fund.gov ? Math.round(fund.gov.total12m / 1e6) + 'M' : '-'} deals=${fund.deals ? fund.deals.length : '-'}`
+          : '';
+        console.log(`${s.padEnd(10)} ${String(q.price).padStart(12)} ${q.currency}  ${q.changePct}%  ${fl}`);
       } catch (err) {
         result.failed[s] = err.message;
         console.warn(`${s.padEnd(10)} FEHLER ${err.message}`);
