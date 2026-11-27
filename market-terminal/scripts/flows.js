@@ -242,6 +242,9 @@ function tagVal(block, tag) {
 /** Form-4-XML → Transaktionen (nur Aktien, nicht Derivate). Exportiert für Tests. */
 function parseForm4(xml) {
   const name = tagVal(xml, 'rptOwnerName');
+  // Emittent der Aktie: Eine CIK kann auch als *Käufer* fremder Aktien melden (z. B. Berkshire
+  // als Großaktionär anderer Firmen). Der Aufrufer filtert daher auf die eigene Emittenten-CIK.
+  const issuerCik = Number(tagVal(xml, 'issuerCik')) || null;
   const title = tagVal(xml, 'officerTitle');
   const isDir = tagVal(xml, 'isDirector') === '1' || tagVal(xml, 'isDirector').toLowerCase() === 'true';
   const role = title || (isDir ? 'Director' : tagVal(xml, 'isTenPercentOwner') === '1' ? '10%-Aktionär' : 'Insider');
@@ -258,6 +261,7 @@ function parseForm4(xml) {
     if (!code || !Number.isFinite(shares) || !Number.isFinite(date)) continue;
     out.push({
       date,
+      issuerCik,
       name,
       role,
       code,
@@ -297,7 +301,8 @@ async function fetchSec(ticker, nowMs = Date.now()) {
   const tx = [];
   for (const f of form4.slice(0, 40)) {
     try {
-      tx.push(...parseForm4(await secGet(f.url, 'xml')));
+      const own = parseForm4(await secGet(f.url, 'xml')).filter((t) => t.issuerCik === Number(hit.cik));
+      tx.push(...own);
     } catch {
       /* einzelne Meldung überspringen */
     }

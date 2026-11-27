@@ -1815,12 +1815,20 @@ const { classify } = require('./recommend');
 
 const clamp = (x, lo = -1, hi = 1) => Math.min(hi, Math.max(lo, x));
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
-const pct = (x, d = 1) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(d)} %`;
+const deNum = (x, d) => x.toFixed(d).replace('.', ',');
+const pct = (x, d = 1) => `${x >= 0 ? '+' : '−'}${deNum(Math.abs(x * 100), d)} %`;
 
 function money(v, ccy = '') {
   if (!isNum(v)) return '–';
   const a = Math.abs(v);
-  const s = a >= 1e12 ? `${(v / 1e12).toFixed(2)} Bio.` : a >= 1e9 ? `${(v / 1e9).toFixed(2)} Mrd.` : a >= 1e6 ? `${(v / 1e6).toFixed(1)} Mio.` : `${Math.round(v).toLocaleString('de-DE')}`;
+  const s =
+    a >= 1e12
+      ? `${deNum(v / 1e12, 2)} Bio.`
+      : a >= 1e9
+        ? `${deNum(v / 1e9, 2)} Mrd.`
+        : a >= 1e6
+          ? `${deNum(v / 1e6, 1)} Mio.`
+          : `${Math.round(v).toLocaleString('de-DE')}`;
   return ccy ? `${s} ${ccy}` : s;
 }
 
@@ -1836,15 +1844,17 @@ const LABELS = {
 
 function analystFactor(a, price) {
   if (!a || !isNum(a.mean) || !(a.count >= 3)) return null;
-  const s1 = clamp((3 - a.mean) / 1.5); // 1 = Strong Buy … 5 = Sell
+  // 1 = Strong Buy … 5 = Sell. Analysten sind strukturell optimistisch (Ø um 2,2–2,5),
+  // daher liegt der Neutralpunkt bei 2,4 statt 3 und beim Kursziel bei +8 %.
+  const s1 = clamp((2.4 - a.mean) / 1.0);
   let s2 = null;
   let up = null;
   if (isNum(a.target) && isNum(price) && price > 0) {
     up = a.target / price - 1;
-    s2 = clamp(up / 0.25);
+    s2 = clamp((up - 0.08) / 0.25);
   }
   const score = s2 === null ? s1 : (s1 + s2) / 2;
-  const note = `Ø ${a.mean.toFixed(2)} (1 = Kaufen, 5 = Verkaufen) von ${a.count} Analysten${up === null ? '' : `, Kursziel ${pct(up)}`}`;
+  const note = `Ø ${deNum(a.mean, 2)} (1 = Kaufen, 5 = Verkaufen) von ${a.count} Analysten${up === null ? '' : `, Kursziel ${pct(up)}`}`;
   return { score, note };
 }
 
@@ -1853,30 +1863,32 @@ function growthFactor(f) {
   const parts = [];
   const notes = [];
   if (isNum(f.revenueGrowth)) {
-    parts.push(clamp(f.revenueGrowth / 0.2));
+    parts.push(clamp((f.revenueGrowth - 0.05) / 0.2)); // neutral bei +5 %
     notes.push(`Umsatz ${pct(f.revenueGrowth)} ggü. Vorjahr`);
   }
   if (isNum(f.earningsGrowth)) {
-    parts.push(clamp(f.earningsGrowth / 0.3));
+    parts.push(clamp((f.earningsGrowth - 0.05) / 0.3));
     notes.push(`Gewinn ${pct(f.earningsGrowth)}`);
   }
   if (!parts.length) return null;
   return { score: parts.reduce((a, b) => a + b, 0) / parts.length, note: notes.join(', ') };
 }
 
-function cashFactor(f) {
+function cashFactor(f, profile) {
   if (!f) return null;
+  // Bei Banken/Versicherern sind Free Cashflow und Verschuldungsgrad nicht vergleichbar.
+  if (profile && profile.sector === 'Financial Services') return null;
   const parts = [];
   const notes = [];
   if (isNum(f.fcf) && isNum(f.revenue) && f.revenue > 0) {
     const m = f.fcf / f.revenue;
-    parts.push(clamp(m / 0.15));
+    parts.push(clamp((m - 0.05) / 0.15)); // neutral bei 5 % FCF-Marge
     notes.push(`Free-Cashflow-Marge ${pct(m)}`);
   }
   if (isNum(f.dte)) {
     // Yahoo liefert Debt/Equity in Prozent (z. B. 150 = 1,5×)
     parts.push(clamp((100 - f.dte) / 150));
-    notes.push(`Verschuldung ${(f.dte / 100).toFixed(2)}× Eigenkapital`);
+    notes.push(`Verschuldung ${deNum(f.dte / 100, 2)}× Eigenkapital`);
   } else if (isNum(f.cash) && isNum(f.debt)) {
     parts.push(f.cash >= f.debt ? 0.5 : -0.3);
     notes.push(f.cash >= f.debt ? 'Nettocash' : 'Nettoverschuldung');
@@ -1892,22 +1904,25 @@ function cashFactor(f) {
 function insiderFactor(ins) {
   if (!ins || !(ins.buys + ins.sells > 0)) return null;
   const buyPart = ins.buys > 0 ? clamp(0.4 + ins.buys * 0.15 + (ins.buyValue || 0) / 2e6, 0, 1) : 0;
-  const sellPart = ins.sells > 0 ? clamp(0.1 + ins.sells * 0.03 + (ins.sellValue || 0) / 1e8, 0, 0.6) : 0;
+  // Verkäufe sind bei Großkonzernen Routine (Vergütung, Steuern) – höchstens −0,3.
+  const sellPart = ins.sells > 0 ? clamp(0.05 + ins.sells * 0.01 + (ins.sellValue || 0) / 5e8, 0, 0.3) : 0;
   const score = clamp(buyPart - sellPart);
   const note = `${ins.buys} Käufe (${money(ins.buyValue || 0)}), ${ins.sells} Verkäufe (${money(ins.sellValue || 0)})`;
   return { score, note };
 }
 
-function govFactor(g) {
+function govFactor(g, fin) {
   if (!g || !isNum(g.total12m) || g.total12m < 10e6) return null;
+  // Nur wesentlich, wenn die Staatsaufträge mindestens 1 % des Umsatzes ausmachen.
+  if (fin && isNum(fin.revenue) && fin.revenue > 0 && g.total12m / fin.revenue < 0.01) return null;
   if (!isNum(g.prior12m) || g.prior12m <= 0) return { score: 0.3, note: `${money(g.total12m, 'USD')} in 12 Monaten (neu)` };
   const growth = g.total12m / g.prior12m - 1;
-  return { score: clamp(growth / 0.5), note: `${money(g.total12m, 'USD')} in 12 Mon., ${pct(growth, 0)} ggü. Vorjahr` };
+  return { score: clamp(growth / 1.0), note: `${money(g.total12m, 'USD')} in 12 Mon., ${pct(growth, 0)} ggü. Vorjahr` };
 }
 
 function shortFactor(s) {
   if (!s || !isNum(s.pctFloat)) return null;
-  return { score: clamp((0.04 - s.pctFloat) / 0.08), note: `${(s.pctFloat * 100).toFixed(1)} % des Streubesitzes leerverkauft` };
+  return { score: clamp((0.02 - s.pctFloat) / 0.06), note: `${deNum(s.pctFloat * 100, 1)} % des Streubesitzes leerverkauft` };
 }
 
 /**
@@ -1919,9 +1934,9 @@ function scoreFundamentals(fund, price) {
   const raw = {
     analyst: analystFactor(fund.analyst, price),
     growth: growthFactor(fund.fin),
-    cash: cashFactor(fund.fin),
+    cash: cashFactor(fund.fin, fund.profile),
     insider: insiderFactor(fund.insider),
-    gov: govFactor(fund.gov),
+    gov: govFactor(fund.gov, fund.fin),
     short: shortFactor(fund.short),
   };
   const factors = [];

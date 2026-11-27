@@ -12,7 +12,7 @@ const STRONG = {
   analyst: { mean: 1.6, count: 40, target: 130 },
   fin: { revenue: 100e9, revenueGrowth: 0.25, earningsGrowth: 0.4, fcf: 25e9, dte: 20 },
   insider: { buys: 3, sells: 0, buyValue: 4e6, sellValue: 0 },
-  gov: { total12m: 900e6, prior12m: 500e6 },
+  gov: { total12m: 3e9, prior12m: 1.5e9 }, // 3 % des Umsatzes → wesentlich
   short: { pctFloat: 0.01 },
 };
 const WEAK = {
@@ -38,6 +38,17 @@ test('scoreFundamentals: dünne Daten → null; kleine Staatsaufträge zählen n
   assert.equal(scoreFundamentals({ analyst: { mean: 2, count: 2 }, short: { pctFloat: 0.05 } }, 1), null, '<3 Analysten zählen nicht');
   const r = scoreFundamentals({ gov: { total12m: 5e6, prior12m: 1e6 }, short: { pctFloat: 0.02 }, fin: { revenueGrowth: 0.1 } }, 1);
   assert.ok(!r.factors.some((f) => f.key === 'gov'));
+  // unwesentlich im Verhältnis zum Umsatz (< 1 %) → entfällt
+  const big = scoreFundamentals({ gov: { total12m: 500e6, prior12m: 100e6 }, fin: { revenue: 100e9, revenueGrowth: 0.1 }, short: { pctFloat: 0.01 } }, 1);
+  assert.ok(!big.factors.some((f) => f.key === 'gov'));
+});
+
+test('scoreFundamentals: Finanzwerte ohne Cashflow-/Verschuldungsfaktor', () => {
+  const r = scoreFundamentals(
+    { profile: { sector: 'Financial Services' }, fin: { revenue: 1e9, revenueGrowth: 0.1, fcf: -5e9, dte: 900 }, analyst: { mean: 2, count: 10, target: 1 } },
+    1,
+  );
+  assert.ok(!r.factors.some((f) => f.key === 'cash'));
 });
 
 test('scoreFundamentals: Insider-Käufe wiegen schwerer als Verkäufe', () => {
@@ -150,6 +161,7 @@ test('flows.parseSubmissions: Form 4 (6 Mon.) und 8-K-Deals (12 Mon.)', () => {
 
 test('flows.parseForm4: Aktien-Transaktionen mit Fußnoten', () => {
   const xml = `<?xml version="1.0"?><ownershipDocument>
+    <issuer><issuerCik>0000320193</issuerCik><issuerName>Apple Inc.</issuerName><issuerTradingSymbol>AAPL</issuerTradingSymbol></issuer>
     <reportingOwner><reportingOwnerId><rptOwnerName>COOK TIMOTHY D</rptOwnerName></reportingOwnerId>
       <reportingOwnerRelationship><isDirector>1</isDirector><isOfficer>1</isOfficer><officerTitle>Chief Executive Officer</officerTitle></reportingOwnerRelationship></reportingOwner>
     <nonDerivativeTable>
@@ -172,6 +184,7 @@ test('flows.parseForm4: Aktien-Transaktionen mit Fußnoten', () => {
   assert.equal(tx.length, 2, 'Derivate werden ignoriert');
   assert.deepEqual(tx[0], {
     date: Date.UTC(2026, 9, 2),
+    issuerCik: 320193,
     name: 'COOK TIMOTHY D',
     role: 'Chief Executive Officer',
     code: 'S',
