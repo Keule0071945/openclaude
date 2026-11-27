@@ -248,3 +248,60 @@ body {
     animation: none;
   }
 }
+
+/* ---------------- Marktübersicht */
+.mkt-btn {
+  width: auto;
+  padding: 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+.linkish {
+  color: var(--accent);
+  text-decoration: underline;
+  padding: 0;
+}
+.mkt-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border-bottom: 1px solid #161b22;
+}
+.mkt-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 96px 82px;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 0;
+}
+.mkt-main:hover .mkt-sym {
+  color: var(--accent);
+}
+.mkt-sym {
+  font-weight: 700;
+}
+.mkt-name {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#markets .set-body {
+  width: min(720px, 100%);
+}
+@media (max-width: 640px) {
+  .mkt-main {
+    grid-template-columns: 80px minmax(0, 1fr) 80px;
+  }
+  .mkt-main .num:last-child {
+    grid-column: 3;
+  }
+  .mkt-name {
+    display: none;
+  }
+}

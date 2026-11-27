@@ -11,8 +11,14 @@ const CRYPTO = ['BIN:BTCUSDT', 'BIN:ETHUSDT', 'BIN:SOLUSDT', 'BIN:BNBUSDT', 'BIN
 const STOCKS = ['AAPL', 'MSFT', 'NVDA', 'SAP.DE', 'EURUSD=X'];
 const DEMO = ['DEMO:ALPHA', 'DEMO:BETA', 'DEMO:GAMMA', 'DEMO:DELTA', 'DEMO:OMEGA'];
 
-function defaults({ demo, hasKey }) {
-  const watchlist = demo ? [...DEMO] : hasKey ? [...STOCKS, ...CRYPTO] : [...CRYPTO];
+function defaults({ demo, hasKey, watchlist: preset }) {
+  const watchlist = demo
+    ? [...DEMO]
+    : Array.isArray(preset) && preset.length
+      ? [...preset]
+      : hasKey
+        ? [...STOCKS, ...CRYPTO]
+        : [...CRYPTO];
   return {
     version: 1,
     watchlist,
@@ -24,10 +30,10 @@ function defaults({ demo, hasKey }) {
 
 class WebStore {
   /** @param {Storage|null} storage */
-  constructor(storage, { demo = false, hasKey = false } = {}) {
+  constructor(storage, { demo = false, hasKey = false, watchlist } = {}) {
     this.storage = demo ? null : storage;
     this.timer = null;
-    this.state = this.load(defaults({ demo, hasKey }));
+    this.state = this.load(defaults({ demo, hasKey, watchlist }));
   }
 
   load(base) {

@@ -170,3 +170,47 @@ test('Web-Bundle: aktuell, ohne externe Ressourcen, Module laufen im Browser-Kon
   assert.ok(res.entry.analysis && res.entry.analysis.ok, 'Analyse im Bundle berechnet');
   hub.stop();
 });
+
+test('snapshot-Anbieter: Kurse, Zeiträume, News, unbekannte Symbole', async () => {
+  const snap = require('../web/src/snapshot');
+  const DAY = 86400000;
+  const end = Date.UTC(2026, 10, 27, 14, 30);
+  const daily = Array.from({ length: 400 }, (_, i) => [end - (399 - i) * DAY, 1, 2, 0.5, 1.5, 10]);
+  let loads = 0;
+  snap.configure({
+    url: 'x.json',
+    loader: async () => {
+      loads++;
+      return {
+        generatedAt: end,
+        source: 'Yahoo Finance',
+        groups: [{ name: 'US', symbols: ['AAPL', 'FEHLT'] }],
+        symbols: {
+          AAPL: {
+            quote: { price: 1.5, prevClose: 1, changePct: 50, name: 'Apple Inc.', time: end, timezone: 'UTC', marketState: 'OPEN' },
+            tradingPeriod: { regular: { start: 0, end: 1 } },
+            daily,
+            tf: { '1D': [[end, 1, 2, 0.5, 1.5, 3]] },
+            news: [{ title: 'ok', link: 'https://e.com' }, { title: 'böse', link: 'javascript:x' }],
+          },
+        },
+      };
+    },
+  });
+  const q = await snap.fetchQuote('AAPL');
+  assert.equal(q.price, 1.5);
+  assert.equal(q.marketState, 'CLOSED', 'Marktstatus wird aktuell aus den Handelszeiten berechnet');
+  assert.equal((await snap.fetchDaily('AAPL')).length, 400);
+  assert.deepEqual((await snap.fetchCandles('AAPL', '1D'))[0], { t: end, o: 1, h: 2, l: 0.5, c: 1.5, v: 3 });
+  const y = await snap.fetchCandles('AAPL', '1Y');
+  assert.equal(y.length, 365);
+  assert.equal((await snap.fetchCandles('AAPL', '6M')).length, 183);
+  await assert.rejects(snap.fetchCandles('AAPL', '5D'), /nicht im Datensatz/);
+  await assert.rejects(snap.fetchQuote('MSFT'), (e) => e.code === 'NOT_FOUND');
+  assert.deepEqual((await snap.fetchNews('AAPL')).map((n) => n.title), ['ok']);
+  const info = await snap.info();
+  assert.deepEqual(info.groups, [{ name: 'US', symbols: ['AAPL'] }]);
+  assert.equal(info.count, 1);
+  assert.equal(loads, 1, 'Datei wird zwischengespeichert');
+  assert.ok(snap.has('AAPL') && !snap.has('MSFT'));
+});

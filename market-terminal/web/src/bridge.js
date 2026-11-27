@@ -17,11 +17,12 @@
   const binance = require('binance');
   const demoProvider = require('demo');
   const twelve = require('twelvedata');
+  const snapshot = require('snapshot');
   const { WebStore } = require('webstore');
   const { el } = window.MT.fmt;
 
-  window.MT.providerLabels = { yahoo: 'Twelve Data' };
-  window.MT.features = { news: false };
+  window.MT.providerLabels = { yahoo: 'Börse' };
+  window.MT.features = { news: true };
 
   const PREF_KEY = 'meridian-web-key';
   const MODE_KEY = 'meridian-web-mode';
@@ -65,7 +66,43 @@
     if (set) for (const fn of set) fn(payload);
   }
 
-  const env = { demo: false, networkOk: false, reason: '' };
+  const env = { demo: false, networkOk: false, snapshotOk: false, reason: '', info: null };
+
+  /**
+   * Aktien/Indizes/Devisen: echter Datensatz (Yahoo, via GitHub Actions); mit
+   * Twelve-Data-Schlüssel zusätzlich laufende Kurse, Datensatz als Rückfall.
+   */
+  const stocks = {
+    periodsPerYear: 252,
+    streaming: false,
+    async call(method, symbol, ...args) {
+      if (twelve.hasApiKey()) {
+        try {
+          return await twelve[method](symbol, ...args);
+        } catch (err) {
+          if (!snapshot.has(symbol)) throw err;
+        }
+      }
+      return snapshot[method](symbol, ...args);
+    },
+    fetchQuote(s) {
+      return stocks.call('fetchQuote', s);
+    },
+    fetchDaily(s) {
+      return stocks.call('fetchDaily', s);
+    },
+    fetchCandles(s, tf) {
+      return stocks.call('fetchCandles', s, tf);
+    },
+    fetchNews(s) {
+      return snapshot.fetchNews(s);
+    },
+  };
+
+  const PRESET = [
+    '^GDAXI', '^STOXX50E', '^GSPC', '^IXIC', 'SAP.DE', 'SIE.DE', 'RHM.DE', 'ALV.DE',
+    'AAPL', 'NVDA', 'MSFT', 'TSLA', 'EURUSD=X', 'GC=F', 'BZ=F', '^TNX',
+  ];
   let hub = null;
 
   async function probeNetwork() {
@@ -78,15 +115,27 @@
   }
 
   const ready = (async () => {
-    env.networkOk = await probeNetwork();
+    const [netOk, info] = await Promise.all([
+      probeNetwork(),
+      snapshot.info().catch(() => null),
+    ]);
+    env.networkOk = netOk;
+    env.info = info;
+    env.snapshotOk = Boolean(info && info.count);
     const wantDemo = readPref(MODE_KEY) === 'demo';
-    env.demo = wantDemo || !env.networkOk;
-    env.reason = !env.networkOk ? 'blocked' : wantDemo ? 'chosen' : '';
+    env.demo = wantDemo || (!env.networkOk && !env.snapshotOk);
+    env.reason = wantDemo ? 'chosen' : env.demo ? 'blocked' : '';
     twelve.setApiKey(readPref(PREF_KEY));
-    const store = new WebStore(ls, { demo: env.demo, hasKey: twelve.hasApiKey() });
+    let preset;
+    if (env.snapshotOk) {
+      preset = PRESET.filter((s) => snapshot.has(s));
+      preset.push(env.networkOk ? 'BIN:BTCUSDT' : 'BTC-USD');
+      if (env.networkOk) preset.push('BIN:ETHUSDT');
+    }
+    const store = new WebStore(ls, { demo: env.demo, hasKey: twelve.hasApiKey(), watchlist: preset });
     hub = new DataHub({
       store,
-      providers: { yahoo: twelve, binance, demo: demoProvider },
+      providers: { yahoo: stocks, binance, demo: demoProvider },
       streamFactories: {
         binance: (h) => new binance.BinanceStream(h),
         demo: (h) => new demoProvider.DemoStream(h),
@@ -113,7 +162,7 @@
     removeSymbol: (id) => withHub((h) => h.removeSymbol(String(id))),
     moveSymbol: (id, delta) => withHub((h) => h.moveSymbol(String(id), delta === -1 ? -1 : 1)),
     select: (id, timeframe) => withHub((h) => h.select(String(id), String(timeframe))),
-    news: () => Promise.resolve([]),
+    news: (id) => withHub((h) => h.getNews(String(id))),
     addAlert: (a) => withHub((h) => h.addAlert({ symbolId: String(a.symbolId), op: String(a.op), price: Number(a.price) })),
     removeAlert: (id) => withHub((h) => h.removeAlert(String(id))),
     clearTriggeredAlerts: () => withHub((h) => h.clearTriggeredAlerts()),
@@ -137,9 +186,32 @@
 
   // ------------------------------------------------------------ Hinweisleiste & Einstellungen
 
+  function standText() {
+    if (!env.info) return '';
+    return new Intl.DateTimeFormat('de-DE', {
+      weekday: 'short',
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(env.info.generatedAt));
+  }
+
   function renderModeBanner() {
     const b = document.getElementById('mode-banner');
     if (!b) return;
+    if (!env.demo && env.snapshotOk) {
+      b.replaceChildren(
+        el('b', { text: 'ECHTE KURSE' }),
+        ` · ${env.info.count} Werte von ${env.info.source} · Datenstand ${standText()}. `,
+        env.networkOk
+          ? 'Neue Daten werden automatisch nachgeladen; Krypto (BTCUSDT …) läuft in Echtzeit. '
+          : 'Schnappschuss ohne laufende Aktualisierung – Live-Version unter ⚙. ',
+        el('button', { class: 'linkish', type: 'button', text: 'Alle Märkte ▸', onclick: openMarkets }),
+      );
+      b.hidden = false;
+      return;
+    }
     if (env.reason === 'blocked') {
       b.replaceChildren(
         el('b', { text: 'DEMO-MODUS' }),
@@ -237,6 +309,82 @@
     ov.hidden = false;
   }
 
+  // ------------------------------------------------------------ Marktübersicht
+
+  function runCommand(text) {
+    const input = document.getElementById('cmd');
+    input.value = text;
+    document.getElementById('cmd-form').requestSubmit();
+  }
+
+  async function openMarkets() {
+    const ov = document.getElementById('markets');
+    const body = ov.querySelector('.set-body');
+    body.replaceChildren(el('div', { class: 'help-title', text: 'MÄRKTE' }), el('div', { class: 'muted', text: 'Lade …' }));
+    ov.hidden = false;
+    let info;
+    try {
+      info = await snapshot.info();
+    } catch (err) {
+      body.replaceChildren(el('div', { class: 'help-title', text: 'MÄRKTE' }), el('p', { text: err.message }));
+      return;
+    }
+    const { fmt } = window.MT;
+    const groups = [];
+    for (const g of info.groups) {
+      const rows = [];
+      for (const s of g.symbols) {
+        let q;
+        try {
+          q = await snapshot.fetchQuote(s);
+        } catch {
+          continue;
+        }
+        const cls = q.changePct > 0 ? 'up' : q.changePct < 0 ? 'down' : '';
+        rows.push(
+          el(
+            'div',
+            { class: 'mkt-row' },
+            el(
+              'button',
+              {
+                class: 'mkt-main',
+                type: 'button',
+                onclick: () => {
+                  ov.hidden = true;
+                  runCommand(s);
+                },
+              },
+              el('span', { class: 'mkt-sym', text: s }),
+              el('span', { class: 'mkt-name', text: q.name || '' }),
+              el('span', { class: 'num', text: fmt.price(q.price) }),
+              el('span', { class: `num ${cls}`, text: fmt.pct(q.changePct) }),
+            ),
+            el('button', {
+              class: 'icon-btn',
+              type: 'button',
+              title: 'Zur Watchlist',
+              'aria-label': `${s} zur Watchlist`,
+              text: '+',
+              onclick: () => runCommand(`ADD ${s}`),
+            }),
+          ),
+        );
+      }
+      if (rows.length) groups.push(el('section', { class: 'set-sec' }, el('div', { class: 'section-title', text: g.name.toUpperCase() }), ...rows));
+    }
+    body.replaceChildren(
+      el('div', { class: 'help-title', text: 'MÄRKTE' }),
+      el('div', { class: 'f-note', text: `Datenstand ${standText()} · ${info.source}` }),
+      ...groups,
+      el('button', { class: 'btn', type: 'button', text: 'Schließen', onclick: () => (ov.hidden = true) }),
+    );
+  }
+
+  document.getElementById('markets-btn').addEventListener('click', openMarkets);
+  document.getElementById('markets').addEventListener('click', (e) => {
+    if (e.target.id === 'markets') e.currentTarget.hidden = true;
+  });
   document.getElementById('settings-btn').addEventListener('click', openSettings);
   document.getElementById('help-btn').addEventListener('click', () => {
     document.getElementById('help').classList.remove('hidden');

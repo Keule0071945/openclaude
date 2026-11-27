@@ -31,6 +31,8 @@ const MODULES = {
   twelvedata: 'web/src/twelvedata.js',
   webstore: 'web/src/webstore.js',
   shims: 'web/src/shims.js',
+  yahoo: 'src/main/providers/yahoo.js',
+  snapshot: 'web/src/snapshot.js',
 };
 
 function safeScript(js) {

@@ -26,6 +26,19 @@ npm run dist       # Windows: .exe-Installer · macOS: .dmg · Linux: AppImage
 
 Pakete werden jeweils auf dem eigenen Betriebssystem gebaut (Windows-Installer unter Windows usw.).
 
+## iPad / Browser
+
+`web/index.html` ist dieselbe App als einzelne Webseite (Touch-Bedienung, Quer- und Hochformat):
+
+- **Echte Kurse ohne Schlüssel:** Der GitHub-Workflow `Market snapshot` ruft bei Yahoo Finance rund 60 Werte ab
+  (Indizes, DAX- und US-Aktien, Devisen, Rohstoffe, Anleihen, Krypto): Kurs, Tagesverlauf, Historie und News.
+  Er schreibt `web/data/snapshot.json`, das die Seite lädt. Neuer Abruf: `data-request.txt` ändern und pushen.
+- **Krypto in Echtzeit** über Binance, wenn die Seite normal im Browser läuft.
+- **Laufende Aktienkurse** optional mit eigenem kostenlosem Twelve-Data-Schlüssel (⚙).
+- Ohne Netz und ohne Datensatz startet ein simulierter Demo-Markt.
+
+Neu bauen nach Änderungen: `npm run build:web`.
+
 ## Funktionen
 
 | Bereich | Was es kann |

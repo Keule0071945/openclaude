@@ -14,6 +14,7 @@
     <button class="cmd-go" type="submit">GO</button>
   </form>
   <div class="top-actions">
+    <button class="icon-btn mkt-btn" id="markets-btn" type="button" aria-label="Alle Märkte">MÄRKTE</button>
     <button class="icon-btn" id="help-btn" type="button" aria-label="Hilfe">?</button>
     <button class="icon-btn" id="settings-btn" type="button" aria-label="Einstellungen">⚙</button>
   </div>
@@ -72,14 +73,19 @@
   <div class="help-box set-body"></div>
 </div>
 
+<div class="overlay" id="markets" hidden>
+  <div class="help-box set-body"></div>
+</div>
+
 <div class="overlay hidden" id="help">
   <div class="help-box">
     <div class="help-title">BEFEHLE</div>
     <div class="help-scroll">
       <table class="help-table">
         <tbody>
-          <tr><td>BTCUSDT · ETHUSDT · SOLUSDT</td><td>Krypto in Echtzeit (Binance)</td></tr>
-          <tr><td>AAPL · SAP.DE · EURUSD=X</td><td>Aktien &amp; Devisen (Twelve-Data-Schlüssel unter ⚙)</td></tr>
+          <tr><td>MÄRKTE</td><td>Alle verfügbaren Werte: Indizes, DAX, US, Devisen, Rohstoffe, Anleihen, Krypto</td></tr>
+          <tr><td>^GDAXI · SAP.DE · AAPL · GC=F</td><td>Echte Kurse (Yahoo Finance)</td></tr>
+          <tr><td>BTCUSDT · ETHUSDT</td><td>Krypto in Echtzeit (Binance, Live-Version)</td></tr>
           <tr><td>DEMO:XYZ</td><td>Simulierter Markt</td></tr>
           <tr><td>ADD &lt;SYM&gt;</td><td>Zur Watchlist hinzufügen</td></tr>
           <tr><td>DEL [SYM]</td><td>Aus Watchlist entfernen</td></tr>
