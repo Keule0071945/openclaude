@@ -1,0 +1,99 @@
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">◆</span> MERIDIAN<span class="brand-sub">TERMINAL</span></div>
+  <form class="cmd" id="cmd-form" autocomplete="off">
+    <span class="cmd-prompt">&gt;</span>
+    <input
+      id="cmd"
+      class="cmd-input"
+      spellcheck="false"
+      autocapitalize="characters"
+      autocorrect="off"
+      enterkeyhint="go"
+      placeholder="Symbol oder Befehl – z. B. BTCUSDT, ADD AAPL, ALERT &gt; 100000"
+    />
+    <button class="cmd-go" type="submit">GO</button>
+  </form>
+  <div class="top-actions">
+    <button class="icon-btn" id="help-btn" type="button" aria-label="Hilfe">?</button>
+    <button class="icon-btn" id="settings-btn" type="button" aria-label="Einstellungen">⚙</button>
+  </div>
+  <div class="clocks" id="clocks"></div>
+</header>
+<div class="mode-banner" id="mode-banner" hidden></div>
+
+<main class="grid">
+  <section class="panel watch">
+    <div class="panel-head">
+      <span class="panel-title">WATCHLIST</span>
+      <span class="panel-meta" id="watch-count"></span>
+    </div>
+    <div class="watch-cols">
+      <span>SYMBOL</span><span class="num">LETZTER</span><span class="num">Δ %</span><span class="num">SIGNAL</span>
+    </div>
+    <div class="watch-list" id="watch-list"></div>
+  </section>
+
+  <section class="panel center">
+    <div class="quote-head" id="quote-head"></div>
+    <div class="chart-toolbar">
+      <div class="tf-group" id="tf-group"></div>
+      <div class="chart-legend">
+        <span class="lg lg-sma20">SMA 20</span>
+        <span class="lg lg-sma50">SMA 50</span>
+        <span class="lg lg-bb">Bollinger 20/2</span>
+        <span class="chart-hint">Wischen: Verschieben · Zwei Finger: Zoom · Doppeltipp: Reset</span>
+      </div>
+    </div>
+    <div class="chart-wrap" id="chart"></div>
+  </section>
+
+  <section class="side">
+    <div class="panel rec" id="rec"></div>
+    <div class="panel tabs-panel">
+      <div class="tabs" id="tabs">
+        <button class="tab" data-tab="news">NEWS</button>
+        <button class="tab" data-tab="alerts">ALARME</button>
+        <button class="tab" data-tab="signals">SIGNAL-LOG</button>
+      </div>
+      <div class="tab-body" id="tab-body"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="statusbar">
+  <span id="feeds"></span>
+  <span class="status-msg" id="status-msg"></span>
+  <span class="keys">? Hilfe · / Befehl · ↑↓ Watchlist</span>
+</footer>
+
+<div class="toasts" id="toasts"></div>
+
+<div class="overlay" id="settings" hidden>
+  <div class="help-box set-body"></div>
+</div>
+
+<div class="overlay hidden" id="help">
+  <div class="help-box">
+    <div class="help-title">BEFEHLE</div>
+    <div class="help-scroll">
+      <table class="help-table">
+        <tbody>
+          <tr><td>BTCUSDT · ETHUSDT · SOLUSDT</td><td>Krypto in Echtzeit (Binance)</td></tr>
+          <tr><td>AAPL · SAP.DE · EURUSD=X</td><td>Aktien &amp; Devisen (Twelve-Data-Schlüssel unter ⚙)</td></tr>
+          <tr><td>DEMO:XYZ</td><td>Simulierter Markt</td></tr>
+          <tr><td>ADD &lt;SYM&gt;</td><td>Zur Watchlist hinzufügen</td></tr>
+          <tr><td>DEL [SYM]</td><td>Aus Watchlist entfernen</td></tr>
+          <tr><td>1D 5D 1M 6M 1Y 5Y</td><td>Chart-Zeitraum</td></tr>
+          <tr><td>ALERT [SYM] &gt; 200</td><td>Preisalarm (&gt;, &gt;=, &lt;, &lt;=)</td></tr>
+          <tr><td>ALERTS · SIG</td><td>Rechten Tab wechseln</td></tr>
+          <tr><td>POLL 60</td><td>Abfrageintervall für Aktien in Sekunden</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="help-note">
+      Signale basieren auf technischer Analyse von Tageskerzen (Trend, RSI, MACD, Bollinger, Momentum, Volumen).
+      Sie sind keine Anlageberatung.
+    </p>
+    <div class="help-close">Tippen zum Schließen</div>
+  </div>
+</div>

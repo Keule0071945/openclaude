@@ -49,22 +49,72 @@
       this.drag = null;
       this.raf = 0;
 
+      this.pointers = new Map();
+      this.pinch = null;
+      this.lastTap = 0;
+
       new ResizeObserver(() => this.resize()).observe(container);
-      this.canvas.addEventListener('mousemove', (e) => this.onMove(e));
-      this.canvas.addEventListener('mouseleave', () => {
-        this.mouse = null;
-        this.drag = null;
-        this.requestDraw();
+      // Pointer-Events: Maus, Stift und Touch (Ziehen = Verschieben, zwei Finger = Zoom).
+      const c = this.canvas;
+      c.addEventListener('pointerdown', (e) => this.onDown(e));
+      c.addEventListener('pointermove', (e) => this.onMove(e));
+      c.addEventListener('pointerup', (e) => this.onUp(e));
+      c.addEventListener('pointercancel', (e) => this.onUp(e));
+      c.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'mouse') {
+          this.mouse = null;
+          this.requestDraw();
+        }
       });
-      this.canvas.addEventListener('mousedown', (e) => {
-        this.drag = { x: e.offsetX, end: this.view.end };
-      });
-      window.addEventListener('mouseup', () => {
-        this.drag = null;
-      });
-      this.canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
-      this.canvas.addEventListener('dblclick', () => this.resetView());
+      c.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
+      c.addEventListener('dblclick', () => this.resetView());
       this.resize();
+    }
+
+    pos(e) {
+      const r = this.canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    onDown(e) {
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {
+        /* nicht kritisch */
+      }
+      const p = this.pos(e);
+      this.pointers.set(e.pointerId, p);
+      if (this.pointers.size === 1) {
+        this.drag = { x: p.x, end: this.view.end, moved: false };
+      } else if (this.pointers.size === 2) {
+        const [a, b] = [...this.pointers.values()];
+        this.drag = null;
+        this.pinch = { dist: Math.max(10, Math.abs(a.x - b.x)), count: this.view.count };
+      }
+      this.mouse = p;
+      this.requestDraw();
+    }
+
+    onUp(e) {
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) this.pinch = null;
+      if (this.pointers.size === 0) {
+        const tap = this.drag && !this.drag.moved;
+        this.drag = null;
+        if (tap && e.pointerType !== 'mouse') {
+          const now = Date.now();
+          if (now - this.lastTap < 320) this.resetView(); // Doppeltipp = Reset
+          this.lastTap = now;
+        }
+      }
+    }
+
+    setCount(count) {
+      const n = this.data.candles.length;
+      const c = Math.round(Math.min(n, Math.max(Math.min(MIN_VISIBLE, n), count)));
+      this.view.count = c;
+      this.view.end = Math.min(n, Math.max(c, this.view.end));
+      this.requestDraw();
     }
 
     resize() {
@@ -110,19 +160,25 @@
       e.preventDefault();
       if (!this.data) return;
       const n = this.data.candles.length;
-      const factor = e.deltaY > 0 ? 1.15 : 1 / 1.15;
-      const count = Math.round(Math.min(n, Math.max(Math.min(MIN_VISIBLE, n), this.view.count * factor)));
-      this.view.count = count;
-      this.view.end = Math.min(n, Math.max(count, this.view.end));
-      this.requestDraw();
+      if (!n) return;
+      this.setCount(this.view.count * (e.deltaY > 0 ? 1.15 : 1 / 1.15));
     }
 
     onMove(e) {
-      this.mouse = { x: e.offsetX, y: e.offsetY };
-      if (this.drag && this.data) {
+      const p = this.pos(e);
+      if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, p);
+      this.mouse = p;
+      if (this.pinch && this.pointers.size === 2 && this.data) {
+        const [a, b] = [...this.pointers.values()];
+        const dist = Math.max(10, Math.abs(a.x - b.x));
+        this.setCount((this.pinch.count * this.pinch.dist) / dist);
+        return;
+      }
+      if (this.drag && this.data && this.pointers.size === 1) {
+        if (Math.abs(p.x - this.drag.x) > 4) this.drag.moved = true;
         const n = this.data.candles.length;
         const cw = (this.w - AXIS_W) / Math.max(1, this.view.count);
-        const shift = Math.round((e.offsetX - this.drag.x) / cw);
+        const shift = Math.round((p.x - this.drag.x) / cw);
         this.view.end = Math.min(n, Math.max(this.view.count, this.drag.end - shift));
         this.view.follow = this.view.end === n;
       }

@@ -11,7 +11,8 @@
     "demo": "electron . --demo",
     "test": "node --test",
     "dist": "electron-builder",
-    "dist:dir": "electron-builder --dir"
+    "dist:dir": "electron-builder --dir",
+    "build:web": "node web/build.js"
   },
   "engines": {
     "node": ">=20"

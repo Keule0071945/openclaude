@@ -1,0 +1,250 @@
+/* Ergänzungen für die Web-/iPad-Version (nach styles.css geladen). */
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.topbar {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 44px;
+  padding-block: 6px;
+  row-gap: 6px;
+}
+.cmd {
+  min-width: 0;
+}
+.top-actions {
+  display: flex;
+  gap: 6px;
+}
+.icon-btn {
+  width: 32px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.icon-btn:hover,
+.icon-btn:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.mode-banner {
+  padding: 6px 12px;
+  background: #1c1608;
+  border-bottom: 1px solid var(--accent-dim);
+  color: #e9c77a;
+  font-size: 11px;
+}
+.mode-banner b {
+  color: var(--accent);
+  letter-spacing: 0.08em;
+}
+
+.grid {
+  height: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.statusbar {
+  flex-shrink: 0;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+.help-box {
+  max-height: calc(100% - 40px);
+  overflow-y: auto;
+  margin: 0 16px;
+}
+.help-scroll {
+  overflow-x: auto;
+}
+.set-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(560px, 100%);
+}
+.set-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.set-sec p {
+  margin: 0;
+}
+.set-sec .alert-form {
+  padding: 0;
+  border: 0;
+}
+.set-sec .alert-form input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.set-msg {
+  color: var(--up);
+}
+.set-body a {
+  color: var(--accent);
+}
+.btn[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ---------------- Touch (iPad) */
+@media (pointer: coarse) {
+  .cmd-input,
+  input,
+  select {
+    font-size: 16px; /* verhindert Auto-Zoom in Safari */
+  }
+  .cmd {
+    height: 38px;
+  }
+  .tf {
+    padding: 7px 14px;
+  }
+  .tab {
+    padding: 10px 14px;
+  }
+  .watch-row {
+    height: 50px;
+  }
+  /* Aktive Zeile wird höher; die Knöpfe sitzen darunter statt über dem Signal */
+  .watch-row.active {
+    height: 78px;
+    align-items: start;
+    padding-top: 6px;
+  }
+  .watch-row.active .w-actions {
+    display: flex;
+    top: auto;
+    bottom: 5px;
+    gap: 6px;
+    background: transparent;
+  }
+  .w-actions button {
+    width: 30px;
+    height: 26px;
+    font-size: 12px;
+  }
+  .keys,
+  .chart-hint {
+    display: none;
+  }
+}
+
+/* ---------------- iPad quer / mittlere Breite: Chart links, Watchlist + Empfehlung rechts */
+@media (min-width: 1061px) and (max-width: 1440px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 32%);
+    grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+    grid-template-areas:
+      'center watch'
+      'center side';
+  }
+  .center {
+    grid-area: center;
+  }
+  .watch {
+    grid-area: watch;
+    max-height: 36vh;
+  }
+  .side {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .rec,
+  .side .tabs-panel {
+    flex-shrink: 0;
+    max-height: none;
+    overflow: visible;
+  }
+  .tabs-panel {
+    min-height: 240px;
+  }
+}
+
+/* ---------------- Hochformat / schmale Bildschirme: untereinander, Seite scrollt */
+@media (max-width: 1060px) {
+  html,
+  body {
+    height: auto;
+    overflow: auto;
+  }
+  body {
+    display: block;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .watch {
+    max-height: 290px;
+  }
+  .center {
+    height: 78vh;
+    min-height: 460px;
+  }
+  .side {
+    grid-template-rows: auto auto;
+  }
+  .rec {
+    max-height: none;
+  }
+  .tabs-panel {
+    min-height: 260px;
+  }
+  .clocks .clock:nth-child(n + 3) {
+    display: none;
+  }
+  .statusbar {
+    position: sticky;
+    bottom: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .brand-sub,
+  .clocks {
+    display: none;
+  }
+  .q-stats {
+    margin-left: 0;
+    grid-template-columns: repeat(2, auto);
+  }
+  .chart-legend {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-up,
+  .flash-down,
+  .toast {
+    animation: none;
+  }
+}

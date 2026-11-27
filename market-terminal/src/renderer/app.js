@@ -7,7 +7,13 @@
   const $ = (id) => document.getElementById(id);
 
   const TF_LABELS = { '1D': '1T', '5D': '5T', '1M': '1M', '6M': '6M', '1Y': '1J', '5Y': '5J' };
-  const PROVIDER_LABEL = { yahoo: 'Yahoo', binance: 'Binance', demo: 'Demo' };
+  const PROVIDER_LABEL = { yahoo: 'Yahoo', binance: 'Binance', demo: 'Demo', ...(window.MT.providerLabels || {}) };
+
+  const NEWS_ENABLED = !(window.MT.features && window.MT.features.news === false);
+  if (!NEWS_ENABLED) {
+    const b = document.querySelector('.tab[data-tab="news"]');
+    if (b) b.remove();
+  }
 
   const state = {
     watch: [],
@@ -19,7 +25,7 @@
     timeframes: [],
     activeId: null,
     timeframe: '6M',
-    tab: 'news',
+    tab: NEWS_ENABLED ? 'news' : 'alerts',
     news: { id: null, items: [], loading: false, error: null },
     lastPrice: new Map(),
     demo: false,
@@ -410,6 +416,7 @@
   // ================================================================ Tabs
 
   function setTab(tab) {
+    if (tab === 'news' && !NEWS_ENABLED) tab = 'alerts';
     state.tab = tab;
     for (const b of $('tabs').querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === tab);
     if (tab === 'news' && state.activeId && state.news.id !== state.activeId) loadNews(state.activeId);
@@ -543,7 +550,7 @@
     const parts = [];
     const hasYahoo = [...state.entries.values()].some((e) => e.provider === 'yahoo');
     if (hasYahoo && !state.demo) {
-      parts.push(feed('YAHOO', 'live', `Abfrage alle ${state.settings.pollSeconds || 15}s`));
+      parts.push(feed(PROVIDER_LABEL.yahoo.toUpperCase(), 'live', `Abfrage alle ${state.settings.pollSeconds || 15}s`));
     }
     for (const [name, st] of Object.entries(state.streams)) {
       if (st === 'idle') continue;

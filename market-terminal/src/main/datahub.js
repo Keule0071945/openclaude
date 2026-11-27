@@ -45,8 +45,14 @@ class DataHub extends EventEmitter {
    * @param {{yahoo:object, binance:object, demo:object}} deps.providers
    * @param {{binance?: Function, demo?: Function}} deps.streamFactories  (handlers) => Stream
    */
-  constructor({ store, providers, streamFactories = {}, now = () => Date.now() }) {
+  constructor({ store, providers, streamFactories = {}, now = () => Date.now(), timing = {} }) {
     super();
+    this.timing = {
+      dailyRefreshMs: DAILY_REFRESH_MS,
+      chartRefreshPollingMs: CHART_REFRESH_POLLING_MS,
+      chartRefreshStreamingMs: CHART_REFRESH_STREAMING_MS,
+      ...timing,
+    };
     this.store = store;
     this.providers = providers;
     this.now = now;
@@ -202,7 +208,7 @@ class DataHub extends EventEmitter {
         this.runAnalysis(entry);
       } catch (err) {
         // Fehlschlag nicht sofort wiederholen; die Wartung versucht es in ~2 Minuten erneut.
-        entry.dailyFetchedAt = this.now() - DAILY_REFRESH_MS + STALE_REFETCH_MIN_MS;
+        entry.dailyFetchedAt = this.now() - this.timing.dailyRefreshMs + STALE_REFETCH_MIN_MS;
         this.setError(entry, err);
         throw err;
       } finally {
@@ -551,12 +557,13 @@ class DataHub extends EventEmitter {
     const now = this.now();
     for (const id of this.trackedIds()) {
       const e = this.entries.get(id);
-      if (e && now - e.dailyFetchedAt > DAILY_REFRESH_MS) this.refreshDaily(e).catch(() => {});
+      if (e && now - e.dailyFetchedAt > this.timing.dailyRefreshMs) this.refreshDaily(e).catch(() => {});
     }
     const a = this.active;
     if (a) {
       const e = this.entries.get(a.id);
-      const every = e && this.isStreamingLive(e) ? CHART_REFRESH_STREAMING_MS : CHART_REFRESH_POLLING_MS;
+      const every =
+        e && this.isStreamingLive(e) ? this.timing.chartRefreshStreamingMs : this.timing.chartRefreshPollingMs;
       if (now - a.fetchedAt >= every) this.refreshActiveChart();
     }
   }
