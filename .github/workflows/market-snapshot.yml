@@ -1,0 +1,51 @@
+name: Market snapshot
+
+# Fetches a real market-data snapshot (Yahoo Finance) for the Meridian Terminal
+# web/iPad version and commits it to market-terminal/web/data/snapshot.json.
+# Triggered by pushing a change to market-terminal/data-request.txt.
+
+on:
+  push:
+    branches: [claude/exciting-mendel-tzt4c8]
+    paths:
+      - market-terminal/data-request.txt
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch snapshot
+        run: node market-terminal/scripts/snapshot.js
+
+      - name: Commit snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add market-terminal/web/data/snapshot.json
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen"
+            exit 0
+          fi
+          git commit -m "Update market snapshot"
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          exit 1

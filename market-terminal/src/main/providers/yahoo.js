@@ -184,6 +184,7 @@ async function fetchNews(symbol) {
 module.exports = {
   name: 'yahoo',
   periodsPerYear: 252,
+  fetchChart,
   streaming: false,
   TIMEFRAMES,
   fetchQuote,
